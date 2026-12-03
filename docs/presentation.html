@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עיקולי שכר – מצגת POC</title>
+<style>
+  :root { --p50:#EEEDFE; --p600:#534AB7; --p800:#3C3489; --c50:#FAECE7; --c600:#993C1D; --c800:#712B13; --g50:#F1EFE8; --g600:#5F5E5A; --text:#2C2C2A; --muted:#5F5E5A; --bg:#FAF9F5; --card:#fff; --border:#D3D1C7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--g50); color: var(--text); line-height: 1.5; }
+  .slide { width: min(1200px, 96vw); aspect-ratio: 16/9; margin: 24px auto; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 36px 48px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0; color: var(--p800); }
+  h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: -10px 0 0; font-size: 16px; }
+  .cols { display: grid; grid-template-columns: 1fr 1.5fr; gap: 24px; flex: 1; min-height: 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; }
+  ul { margin: 0; padding-right: 20px; font-size: 16px; } li { margin-bottom: 6px; }
+  .flow { display: flex; align-items: stretch; gap: 8px; margin-top: 6px; }
+  .step { flex: 1; border-radius: 10px; padding: 10px; text-align: center; font-size: 14px; border: 1.5px solid var(--p600); background: var(--p50); color: var(--p800); }
+  .step b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .step.human { border-color: var(--c600); background: var(--c50); color: var(--c800); }
+  .step.ai { border-style: dashed; }
+  .arrow { align-self: center; color: var(--muted); font-size: 20px; }
+  .note { font-size: 14px; color: var(--muted); margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: right; vertical-align: top; }
+  th { background: var(--g50); font-weight: 600; }
+  .big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+  .kpi b { display: block; font-size: 28px; color: var(--p800); }
+  .kpi span { font-size: 13px; color: var(--muted); }
+  .warn { font-size: 13px; color: var(--c800); }
+  @media print { body { background: #fff; } .slide { margin: 0; page-break-after: always; border: 0; width: 100vw; } }
+</style>
+</head>
+<body>
+
+<section class="slide" aria-label="שקף 1">
+  <h1>עיקולי שכר: מימים לדקות, בלי טעויות שעולות כסף</h1>
+  <p class="sub">POC על דואר נובמבר 2026 · חברת הדוגמה בע"מ · מחלקת השכר</p>
+  <div class="cols">
+    <div class="card">
+      <h2>הבעיה</h2>
+      <ul>
+        <li>עשרות צווים בחודש, מכמה לשכות</li>
+        <li>פורמטים שונים: PDF, סריקה, תמונה, פקס, פתק בכתב יד</li>
+        <li>הכול ידני: לפתוח, לאתר עובד, לחשב, לעדכן שכר, לענות</li>
+        <li>זה לוקח ימים, ומועדי תשובה מתפספסים</li>
+        <li>טעויות בחישוב עלו כסף</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>הפתרון</h2>
+      <div class="flow">
+        <div class="step ai"><b>1. חילוץ</b>Claude Vision קורא כל מסמך</div>
+        <div class="arrow">←</div>
+        <div class="step human"><b>2. אישור אנושי</b>רונית בודקת מול הצו</div>
+        <div class="arrow">←</div>
+        <div class="step"><b>3. כללים</b>סיווג, כפילויות, איתור לפי ת.ז</div>
+        <div class="arrow">←</div>
+        <div class="step"><b>4. חישוב</b>נטו − מוגן, עד יתרת החוב</div>
+        <div class="arrow">←</div>
+        <div class="step"><b>5. פלטים</b>טיוטות, חריגים, CSV</div>
+      </div>
+      <ul style="margin-top:14px">
+        <li><b>AI רק מחלץ.</b> ההחלטות והחישוב הם קוד שנבדק (99 בדיקות)</li>
+        <li><b>כל ספק → חריג לרונית.</b> עדיף חריג מטעות</li>
+        <li>קבצי המקור לא משתנים. השליחה ללשכה ידנית</li>
+      </ul>
+      <p class="note">תרשים מלא: <code>docs/flowchart.html</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="שקף 2">
+  <h1>איך מודדים הצלחה</h1>
+  <div class="big">
+    <div class="kpi"><b>22</b><span>מסמכים בנובמבר, כל הפורמטים</span></div>
+    <div class="kpi"><b>11/11</b><span>ניכויים תואמים לבדיקה הידנית</span></div>
+    <div class="kpi"><b>14</b><span>חריגים שנתפסו ועברו לרונית</span></div>
+    <div class="kpi"><b>0</b><span>ניכויי-יתר</span></div>
+  </div>
+  <table>
+    <tr><th>מדד</th><th>איך מודדים</th><th>יעד</th></tr>
+    <tr><td>דיוק חילוץ</td><td>שדות נכונים מול סט מתויג (נובמבר)</td><td>100% בתיק, ת.ז וסכום. השאר → חריג</td></tr>
+    <tr><td>אפס ניכוי-יתר</td><td>ניכויים מעבר לנוסחה או ליתרת החוב</td><td>0</td></tr>
+    <tr><td>חריגים שנתפסו</td><td>מקרים בעייתיים שהגיעו לדוח, מכל המקרים הבעייתיים</td><td>100%</td></tr>
+    <tr><td>עמידה במועדים</td><td>תשובות שנשלחו עד המועד שבצו</td><td>100%</td></tr>
+    <tr><td>זמן טיפול</td><td>מקבלת המסמך עד טיוטה מוכנה</td><td>מימים לדקות</td></tr>
+  </table>
+  <p class="warn">⚠ החישוב לפי הטבלה המוגנת מ-03-2024 – לא מאושר לשימוש. האישור האנושי בריצה הזו מדומה. 16 שאלות פתוחות לרונית.</p>
+</section>
+
+</body>
+</html>
