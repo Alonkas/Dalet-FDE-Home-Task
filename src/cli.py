@@ -1,6 +1,7 @@
 """Entry point: python -m src.cli extract --inbox "<folder>" | python -m src.cli process"""
 import argparse
 import sys
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -9,17 +10,60 @@ from .common import load_csv
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
+INBOX_QUESTION = "היכן קבצי צווי עיקול המשכורת של החודש?"
+
+
+def _ask_inbox() -> str | None:
+    """Folder-select window (tkinter, stdlib). Cancel -> None."""
+    import tkinter as tk
+    from tkinter import filedialog
+
+    print("Select the inbox folder in the window that opened...")
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)  # the window must not open hidden behind the console
+    folder = filedialog.askdirectory(parent=root, title=INBOX_QUESTION, mustexist=True,
+                                     initialdir=str(DATA) if DATA.is_dir() else None)
+    root.destroy()
+    return folder or None
+
+
+def _list_files(intake, units) -> bool:
+    """Show what was found, then start (no Y/N: selecting the folder is the go-ahead)."""
+    pages = Counter(u["source_file"] for u in units)
+    unreadable = {u["source_file"]: u["unreadable"] for u in units if u["unreadable"]}
+    kinds = Counter(Path(f["file"]).suffix.lower() or "(none)" for f in intake)
+    print(f"\nFound {len(intake)} files -> {len(units)} pages to extract:")
+    for f in intake:
+        name = f["file"]
+        note = f"[X] {unreadable[name]}" if name in unreadable else f"{pages[name]} page(s)"
+        print(f"  {name:<40} {note}")
+    print("  " + ", ".join(f"{k}: {n}" for k, n in sorted(kinds.items())))
+    print(f"Sending {len(units) - len(unreadable)} pages to Claude...\n")
+    return True
+
+
 def _extract(args) -> int:
     from .extract import run_extract
 
+    interactive = sys.stdin.isatty()
+    if not args.redo and not args.inbox and interactive:
+        args.inbox = _ask_inbox()
+        if not args.inbox:
+            print("No folder selected. Stopped. Nothing was sent and output/ was not changed.")
+            return 1
     if not args.redo and not args.inbox:
         print("extract needs --inbox (or --redo)", file=sys.stderr)
         return 1
     if args.redo and not (Path(args.out) / "review.csv").exists():
         print(f"no {Path(args.out) / 'review.csv'} to redo from", file=sys.stderr)
         return 1
+    if not args.redo and Path(args.inbox).is_dir():  # the scan reads top-level files only
+        for d in sorted(p for p in Path(args.inbox).iterdir() if p.is_dir()):
+            n = sum(1 for p in d.rglob("*") if p.is_file())
+            print(f'[!] subfolder "{d.name}" skipped ({n} files). Move them up to include them.')
     try:
-        records = run_extract(args.inbox, args.out, redo=args.redo)
+        records = run_extract(args.inbox, args.out, redo=args.redo, confirm=_list_files)
     except FileNotFoundError as e:
         print(e, file=sys.stderr)
         return 1
@@ -68,7 +112,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m src.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     ex = sub.add_parser("extract", help="read the inbox, write output/extracted.json + output/review.csv")
-    ex.add_argument("--inbox", help="folder with the month's incoming documents")
+    ex.add_argument("--inbox", help="folder with the month's incoming documents (asked for if omitted)")
     ex.add_argument("--redo", action="store_true", help="re-extract only rows marked re_extract")
     ex.add_argument("--out", default="output")
     pr = sub.add_parser("process", help="read the approved output/review.csv and produce all outputs")

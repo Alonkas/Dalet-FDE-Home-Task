@@ -9,7 +9,8 @@ import csv
 import json
 import os
 import re
-from datetime import date
+import shutil
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -399,20 +400,32 @@ def _json_default(value):
     raise TypeError(type(value))
 
 
+def _progress_line(i, total, unit, new) -> str:
+    """'[ 3/22] scan_x.pdf p1 ... order conf 0.95 (!) check first' - one line per unit."""
+    head = f"[{i:>{len(str(total))}}/{total}] {unit['source_file']} p{unit['page']} ..."
+    parts = [f"{r['doc_type']} conf {r['confidence']:.2f}" + (" (!) check first" if r["check_first"] else "")
+             for r in new]
+    return f"{head} {' | '.join(parts)}"
+
+
 def _extract_units(units, extract_fn, hint=None) -> list[dict]:
     records = []
-    for unit in units:
+    for i, unit in enumerate(units, 1):
+        start = len(records)
         if unit["unreadable"]:
             records.append(unreadable_record(unit, unit["unreadable"]))
-            continue
-        try:
-            raws = extract_fn(unit, hint)
-        except Exception as e:  # one bad page must not stop the month: it becomes an exception
-            records.append(unreadable_record(unit, f"החילוץ נכשל: {e}"))
-            continue
-        if not raws:
-            records.append(unreadable_record(unit, "לא זוהה מסמך בעמוד"))
-        records.extend(check_record(raw, unit) for raw in raws or [])
+        else:
+            try:
+                raws = extract_fn(unit, hint)
+            except Exception as e:  # one bad page must not stop the month: it becomes an exception
+                raws, error = None, f"החילוץ נכשל: {e}"
+            else:
+                error = "לא זוהה מסמך בעמוד"
+            if raws:
+                records.extend(check_record(raw, unit) for raw in raws)
+            else:
+                records.append(unreadable_record(unit, error))
+        print(_progress_line(i, len(units), unit, records[start:]), flush=True)
     return records
 
 
@@ -421,17 +434,25 @@ def _write_json(path, data):
                           encoding="utf-8")
 
 
-def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False) -> list[dict]:
+def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, confirm=None) -> list[dict] | None:
     """extract: inbox -> extracted.json + review.csv (all rows pending).
     extract --redo: re-extract only rows marked re_extract, append new pending rows.
-    The old row stays in review.csv for the record; `supersedes` links the new rows to it."""
+    The old row stays in review.csv for the record; `supersedes` links the new rows to it.
+    confirm(intake, units) -> bool is asked before any extraction; False -> None, nothing written."""
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
     review_path, json_path = out / "review.csv", out / "extracted.json"
 
     if not redo:
         intake = scan_inbox(inbox)
-        records = _extract_units([u for f in intake for u in split_units(f["path"])], extract_fn)
+        units = [u for f in intake for u in split_units(f["path"])]
+        if confirm and not confirm(intake, units):
+            return None
+        out.mkdir(parents=True, exist_ok=True)
+        if review_path.exists():  # keep approvals already made: never overwrite without a copy
+            backup = out / f"review_{datetime.now():%Y%m%d_%H%M%S}.csv"
+            shutil.copy2(review_path, backup)
+            print(f"Old review.csv saved as {backup.name}")
+        records = _extract_units(units, extract_fn)
         for i, r in enumerate(records, 1):
             r["row_id"] = f"{i:03d}"
         _write_json(json_path, {"intake": intake, "records": records})

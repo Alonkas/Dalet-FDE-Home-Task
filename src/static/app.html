@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>עיקולי שכר – חילוץ, אישור ועיבוד</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1d2430; --muted:#667085;
+          --accent:#2457d6; --ok:#1a7f4b; --warn:#b54708; --bad:#c0262d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--text);
+         height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:16px; padding:8px 16px; background:var(--card);
+           border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0 0 0 8px; }
+  .tabs { display:flex; gap:4px; }
+  .tab { border:1px solid var(--line); background:var(--bg); padding:6px 14px; border-radius:6px; cursor:pointer; font:inherit; }
+  .tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .spacer { flex:1; }
+  button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--line); background:var(--card); padding:6px 12px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:4px; width:100%; }
+  main { flex:1; min-height:0; }
+  section { display:none; height:100%; }
+  section.on { display:block; }
+  .pad { padding:16px; max-width:1000px; }
+  .row-flex { display:flex; gap:8px; align-items:center; }
+  pre.log { background:#101828; color:#e4e7ec; padding:10px; border-radius:6px; height:55vh; overflow:auto;
+            direction:ltr; text-align:left; white-space:pre-wrap; margin:12px 0 0; }
+  pre.doc { background:var(--card); border:1px solid var(--line); padding:12px; border-radius:6px;
+            white-space:pre-wrap; unicode-bidi:plaintext; margin:0; }
+  .msg { margin-top:8px; color:var(--muted); }
+  .msg.bad { color:var(--bad); }
+
+  /* review */
+  #review.on { display:grid; grid-template-columns:270px 380px 1fr; height:100%; }
+  #list { overflow:auto; border-left:1px solid var(--line); background:var(--card); }
+  .item { padding:8px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item.sel { background:#e8efff; }
+  .item .top { display:flex; justify-content:space-between; gap:6px; }
+  .item .sub { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .flag { color:var(--bad); font-weight:bold; }
+  .chip { font-size:11px; padding:1px 7px; border-radius:10px; background:#eef0f3; white-space:nowrap; }
+  .chip.approved, .chip.corrected { background:#dcfae6; color:var(--ok); }
+  .chip.unclear { background:#fef0c7; color:var(--warn); }
+  .chip.re_extract { background:#e0eaff; color:var(--accent); }
+  .item.err { box-shadow:inset -4px 0 0 var(--bad); }
+  #form { overflow:auto; padding:12px; border-left:1px solid var(--line); }
+  #form .warn { background:#fef3f2; border:1px solid #fecdca; color:var(--bad); padding:8px; border-radius:6px; margin-bottom:10px; }
+  #form .err { background:#fef3f2; border:1px solid var(--bad); color:var(--bad); padding:8px; border-radius:6px; margin-bottom:10px; }
+  #form .meta { color:var(--muted); font-size:12px; margin-bottom:8px; direction:ltr; text-align:right; }
+  .field { margin-bottom:6px; }
+  .field label { display:block; font-size:12px; color:var(--muted); }
+  .field.flagged label { color:var(--bad); font-weight:bold; }
+  .field.flagged input, .field.flagged select { border-color:var(--bad); }
+  .status-bar { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 12px; }
+  .status-bar button.on { outline:2px solid var(--accent); }
+  #scan { background:#e9ebee; min-width:0; }
+  #scan iframe, #scan img { width:100%; height:100%; border:0; object-fit:contain; }
+  #scan pre { margin:0; padding:16px; height:100%; overflow:auto; white-space:pre-wrap; background:var(--card); }
+  .empty { padding:24px; color:var(--muted); }
+  #outs button { display:block; width:100%; text-align:right; margin-bottom:4px; }
+  .grid2 { display:grid; grid-template-columns:240px 1fr; gap:12px; margin-top:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>עיקולי שכר</h1>
+  <nav class="tabs">
+    <button class="tab" data-tab="extract">1 · חילוץ</button>
+    <button class="tab" data-tab="review">2 · אישור</button>
+    <button class="tab" data-tab="process">3 · עיבוד</button>
+  </nav>
+  <span class="spacer"></span>
+  <span id="counter" class="msg"></span>
+  <label class="row-flex" style="width:220px">שם המאשר/ת <input id="reviewer" placeholder="למשל: רונית"></label>
+  <button id="save" class="primary" disabled>שמור</button>
+</header>
+
+<main>
+  <section id="extract"><div class="pad">
+    <h2>שלב 1 – חילוץ הנתונים מהדואר הנכנס</h2>
+    <p>בוחרים את תיקיית הדואר של החודש. המערכת שולחת כל עמוד ל-Claude ויוצרת טבלת אישור. אם כבר קיימת טבלה, היא נשמרת קודם כגיבוי.</p>
+    <div class="row-flex">
+      <button id="pick">בחר תיקייה…</button>
+      <input id="inbox" placeholder="נתיב התיקייה" dir="ltr">
+      <button id="run-extract" class="primary">התחל חילוץ</button>
+    </div>
+    <div class="row-flex" style="margin-top:8px">
+      <button id="run-redo" hidden>חלץ מחדש את השורות שסומנו "חילוץ מחדש"</button>
+    </div>
+    <div id="extract-msg" class="msg"></div>
+    <pre id="extract-log" class="log" hidden></pre>
+  </div></section>
+
+  <section id="review">
+    <div id="list"></div>
+    <div id="form"><div class="empty">אין עדיין טבלת אישור. הריצו חילוץ בשלב 1.</div></div>
+    <div id="scan"></div>
+  </section>
+
+  <section id="process"><div class="pad">
+    <h2>שלב 3 – עיבוד השורות שאושרו</h2>
+    <p>השורות שאושרו עוברות לחישוב, לקבצי ה-CSV ולטיוטות המייל. שורות שלא אושרו נכנסות לרשימת החריגים.</p>
+    <div class="row-flex" style="max-width:520px">
+      <label style="white-space:nowrap">תאריך הריצה</label>
+      <input id="today" type="date">
+      <button id="run-process" class="primary" style="white-space:nowrap">הפעל עיבוד</button>
+    </div>
+    <div id="process-msg" class="msg"></div>
+    <pre id="process-log" class="log" hidden style="height:auto;max-height:20vh"></pre>
+    <div class="grid2">
+      <div id="outs"></div>
+      <pre id="out-view" class="doc" hidden></pre>
+    </div>
+  </div></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
+const FIELDS = [
+  ["doc_type","סוג מסמך"], ["case_number","מספר תיק"], ["debtor_name","שם החייב"], ["debtor_id","ת.ז. חייב"],
+  ["creditor","זוכה"], ["case_type","סוג תיק"], ["debt_amount","סכום החוב (ספרות)"],
+  ["debt_amount_words_text","סכום במילים (טקסט)"], ["debt_amount_words","סכום במילים (מספר)"],
+  ["debt_amount_text_layer","סכום בשכבת הטקסט"], ["monthly_alimony","מזונות חודשיים"],
+  ["doc_date","תאריך המסמך"], ["received_date","תאריך קבלה"], ["reply_deadline","מועד למענה"],
+  ["is_resend","משלוח חוזר"], ["addressee","נמען"], ["is_signed","חתום"], ["bureau_address","לשכה"],
+];
+const BOOL = new Set(["is_resend","is_signed"]);
+const DOC_TYPES = ["order","cancellation","internal_note","general_notice","summary_list","unreadable"];
+
+let rows = [], errors = {}, sel = 0, dirty = false, polling = null;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    { method:"POST", headers:{ "Content-Type":"application/json", "X-Requested-With":"gui" }, body:JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+function msg(id, text, bad = false) { $(id).textContent = text; $(id).className = "msg" + (bad ? " bad" : ""); }
+
+// ---- tabs
+function show(tab) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === tab));
+  if (tab === "process") loadOutputs();
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.tab));
+
+// ---- reviewer name (kept in this browser)
+$("reviewer").value = localStorage.getItem("reviewer") || "";
+$("reviewer").oninput = () => localStorage.setItem("reviewer", $("reviewer").value.trim());
+
+// ---- review
+async function loadReview() {
+  const data = await api("/api/review");
+  rows = data.rows; errors = data.errors; sel = Math.min(sel, Math.max(rows.length - 1, 0));
+  setDirty(false); renderList(); renderRow();
+}
+function setDirty(v) {
+  dirty = v; $("save").disabled = !v;
+  const done = rows.filter(r => r.status).length;
+  $("counter").textContent = rows.length ? `אושרו ${done} מתוך ${rows.length}` + (v ? " · יש שינויים שלא נשמרו" : "") : "";
+  $("run-redo").hidden = !rows.some(r => r.status === "re_extract");
+}
+function isError(r) { return errors[r.row_id] && (r.status === "approved" || r.status === "corrected" || r.doc_type === "unreadable"); }
+function renderList() {
+  const list = $("list"); list.replaceChildren();
+  rows.forEach((r, i) => {
+    const chip = el("span", { class:"chip " + r.status }, STATUS[r.status] || "ממתין");
+    list.append(el("div", { class:"item" + (i === sel ? " sel" : "") + (isError(r) ? " err" : ""), onclick:() => select(i) },
+      el("div", { class:"top" }, el("span", {}, r.check_first ? el("span", { class:"flag", title:"לבדוק קודם" }, "! ") : null,
+        `${r.row_id} · ${r.debtor_name || r.doc_type || "—"}`), chip),
+      el("div", { class:"sub" }, `${r.source_file} · עמ' ${r.page} · ${r.doc_type}`)));
+  });
+}
+function select(i) { sel = i; renderList(); renderRow(); $("list").children[i]?.scrollIntoView({ block:"nearest" }); }
+function setStatus(st) {
+  const r = rows[sel], who = $("reviewer").value.trim();
+  if (!who) { alert("נא למלא קודם את שם המאשר/ת (למעלה)."); $("reviewer").focus(); return; }
+  r.status = st; r.reviewed_by = who; setDirty(true); renderList(); renderRow();
+}
+function renderRow() {
+  const form = $("form"), r = rows[sel];
+  if (!r) { form.replaceChildren(el("div", { class:"empty" }, "אין עדיין טבלת אישור. הריצו חילוץ בשלב 1.")); $("scan").replaceChildren(); return; }
+  const flagged = new Set(r.check_first.split(" | ").filter(Boolean));
+  const parts = [el("div", { class:"meta" }, `#${r.row_id} · ${r.source_file} p${r.page} · confidence ${r.confidence}` + (r.supersedes ? ` · replaces #${r.supersedes}` : ""))];
+  if (r.warnings) parts.push(el("div", { class:"warn" }, "⚠ " + r.warnings));
+  if (isError(r)) parts.push(el("div", { class:"err" }, "יהפוך לחריג בעיבוד: " + errors[r.row_id]));
+  parts.push(el("div", { class:"status-bar" }, ...Object.entries(STATUS).map(([k, v]) =>
+    el("button", { class: r.status === k ? "on" : "", onclick:() => setStatus(k) }, v))));
+  for (const [name, label] of FIELDS) {
+    let input;
+    if (BOOL.has(name)) {
+      input = el("select", {}, ...["", "true", "false"].map(v => el("option", { value:v }, { "":"—", true:"כן", false:"לא" }[v])));
+    } else {
+      input = el("input", name === "doc_type" ? { list:"doc-types" } : {});
+    }
+    input.value = r[name];
+    input.oninput = () => {
+      r[name] = input.value;
+      if (!r.status || r.status === "approved") { r.status = "corrected"; r.reviewed_by = $("reviewer").value.trim(); renderList(); }
+      setDirty(true);
+    };
+    parts.push(el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") }, el("label", {}, label), input));
+  }
+  parts.push(el("datalist", { id:"doc-types" }, ...DOC_TYPES.map(v => el("option", { value:v }))));
+  const note = el("input", { placeholder:"הערה (למשל מה לבדוק בחילוץ מחדש)" });
+  note.value = r.note; note.oninput = () => { r.note = note.value; setDirty(true); };
+  parts.push(el("div", { class:"field" }, el("label", {}, "הערה"), note));
+  form.replaceChildren(...parts);
+  renderScan(r);
+}
+function renderScan(r) {
+  const scan = $("scan"), ext = (r.scan_path.split(".").pop() || "").toLowerCase(), src = `/file?row=${encodeURIComponent(r.row_id)}`;
+  if (!r.scan_path) return scan.replaceChildren(el("div", { class:"empty" }, "אין קובץ סרוק לשורה זו"));
+  if (ext === "pdf") return scan.replaceChildren(el("iframe", { src:`${src}#page=${r.page}&view=FitH`, title:"scan" }));
+  if (["png", "jpg", "jpeg"].includes(ext)) return scan.replaceChildren(el("img", { src, alt:r.source_file }));
+  const pre = el("pre", {}, "טוען…"); scan.replaceChildren(pre);
+  fetch(src).then(x => x.ok ? x.text() : "הקובץ לא נמצא").then(t => pre.textContent = t);
+}
+async function save() {
+  try {
+    const data = await api("/api/review", { rows });
+    errors = data.errors; setDirty(false); renderList(); renderRow();
+    const bad = rows.filter(isError).length;
+    $("counter").textContent += bad ? ` · ${bad} שורות יהפכו לחריגים` : " · נשמר";
+    return true;
+  } catch (e) { alert("השמירה נכשלה: " + e.message); return false; }
+}
+$("save").onclick = save;
+document.addEventListener("keydown", e => {
+  if (!$("review").classList.contains("on") || ["INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if (e.key === "ArrowDown" && sel < rows.length - 1) { select(sel + 1); e.preventDefault(); }
+  if (e.key === "ArrowUp" && sel > 0) { select(sel - 1); e.preventDefault(); }
+});
+document.addEventListener("keydown", e => { if (e.ctrlKey && e.key === "s") { e.preventDefault(); if (dirty) save(); } });
+window.onbeforeunload = e => { if (dirty) { e.preventDefault(); return ""; } };
+
+// ---- jobs (extract / redo / process)
+function setBusy(b) { ["run-extract", "run-redo", "run-process", "pick", "save"].forEach(id => $(id).disabled = b || (id === "save" && !dirty)); }
+async function startJob(path, body) {
+  if (dirty && !(await save())) return;
+  try { await api(path, body); poll(); } catch (e) { alert(e.message); }
+}
+function poll() {
+  clearInterval(polling); setBusy(true);
+  polling = setInterval(async () => {
+    const j = await api("/api/job");
+    const proc = j.kind === "process", log = $(proc ? "process-log" : "extract-log");
+    log.hidden = false; log.textContent = j.lines.join("\n"); log.scrollTop = log.scrollHeight;
+    const target = proc ? "process-msg" : "extract-msg";
+    if (j.running) { msg(target, "רץ…"); return; }
+    clearInterval(polling); setBusy(false);
+    if (j.code === 0) {
+      msg(target, proc ? "העיבוד הסתיים. הקבצים מוצגים למטה." : "החילוץ הסתיים. עוברים לאישור.");
+      if (proc) loadOutputs(); else { await loadReview(); show("review"); }
+    } else msg(target, `נכשל (קוד ${j.code}). פרטים ביומן.`, true);
+  }, 1000);
+}
+$("pick").onclick = async () => {
+  msg("extract-msg", "בחרו תיקייה בחלון שנפתח…");
+  try { const d = await api("/api/pick-folder", {}); if (d.folder) $("inbox").value = d.folder; msg("extract-msg", ""); }
+  catch (e) { msg("extract-msg", e.message, true); }
+};
+$("run-extract").onclick = () => {
+  if (!$("inbox").value.trim()) return msg("extract-msg", "בחרו קודם תיקייה.", true);
+  if (rows.some(r => r.status) && !confirm("חילוץ חדש יוצר טבלת אישור חדשה (הישנה נשמרת כגיבוי). להמשיך?")) return;
+  startJob("/api/extract", { inbox:$("inbox").value.trim() });
+};
+$("run-redo").onclick = () => { show("extract"); startJob("/api/extract", { redo:true }); };
+$("run-process").onclick = () => {
+  const pending = rows.filter(r => !r.status).length;
+  if (pending && !confirm(`${pending} שורות עדיין לא אושרו ויעברו לרשימת החריגים. להמשיך?`)) return;
+  startJob("/api/process", { today:$("today").value });
+};
+
+// ---- outputs
+async function loadOutputs() {
+  const names = await api("/api/outputs"), box = $("outs");
+  box.replaceChildren(...names.map(n => el("button", { onclick:() => viewOutput(n) }, n.startsWith("emails/") ? "✉ " + n.slice(7) : n)));
+  if (names.length && $("out-view").hidden) viewOutput(names[0]);
+}
+async function viewOutput(name) {
+  const r = await fetch("/output?name=" + encodeURIComponent(name));
+  $("out-view").hidden = false; $("out-view").textContent = r.ok ? await r.text() : "הקובץ לא נמצא";
+}
+
+// ---- start
+$("today").value = new Date().toLocaleDateString("sv-SE");
+(async () => {
+  await loadReview();
+  show(rows.length ? "review" : "extract");
+  if ((await api("/api/job")).running) poll();
+})();
+</script>
+</body>
+</html>
