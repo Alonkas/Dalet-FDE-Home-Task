@@ -63,9 +63,11 @@ def test_load_active_garnishments():
     assert [r["מספר_תיק"] for r in rows] == ["204417-03-26", "118830-09-25", "330951-01-26"]
 
 
-def test_cli_has_both_commands():
-    assert main(["process"]) == 1
-    assert main(["extract", "--inbox", "x"]) == 1
+def test_cli_has_both_commands(tmp_path):
+    # missing input -> clean error code, not a crash
+    assert main(["process", "--out", str(tmp_path)]) == 1
+    assert main(["extract", "--inbox", str(tmp_path / "missing"), "--out", str(tmp_path)]) == 1
+    assert main(["extract", "--out", str(tmp_path)]) == 1
     with pytest.raises(SystemExit):
         main(["unknown"])
 

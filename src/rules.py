@@ -1,10 +1,12 @@
-"""Business rules: protected table, category mapping (later: classify, dedupe, match, calculate)."""
+"""Business rules: protected table, category mapping, classify + dedupe (later: match, calculate)."""
 import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pymupdf
+
+from .common import normalize_case_number, same_employer
 
 PROCEDURE_DIR = Path(__file__).resolve().parent.parent / "data"
 PROCEDURE_GLOB = "נוהל עיקולי שכר (עודכן *).pdf"
@@ -110,3 +112,76 @@ def category(status: str, kids) -> str | None:
     if (status == SINGLE_PARENT or status in DIVORCED) and kids >= 1:
         return "single_parent_1" if kids == 1 else "single_parent_2plus"
     return None
+
+
+# --- Phase 3: classification & dedupe ----------------------------------------------------
+
+ALIMONY = "מזונות"
+
+
+def classify(records: list[dict], active_rows: list[dict], summary_rows: list[dict] = ()) -> dict:
+    """Route every human-approved record (BR-17) by doc_type and handle each case once (BR-07).
+
+    Returns lists: orders (go on to Phase 4), cancellations (case -> closed), notes,
+    notices, summary_lists, duplicates, exceptions (to Ronit, with rule + reason), and
+    summary_pending / summary_known from the bureau's summary CSV (BR-05: never an order).
+    Records are handled in received-date order, so the first copy of a case is kept and a
+    later resend only marks it urgent."""
+    active = {normalize_case_number(r["מספר_תיק"]): r for r in active_rows}
+    out = {k: [] for k in ("orders", "cancellations", "notes", "notices", "summary_lists",
+                           "duplicates", "exceptions", "summary_pending", "summary_known")}
+    kept = {}  # case number -> order entry, for in-run duplicates
+
+    def exception(rec, rule, reason):
+        out["exceptions"].append({"record": rec, "rule": rule, "reason": reason})
+
+    for rec in sorted(records, key=lambda r: (r["received_date"] or date.max, r["source_file"], r["page"])):
+        doc_type, case = rec["doc_type"], rec["case_number"]
+        if doc_type == "order":
+            if ALIMONY in (rec.get("case_type") or ""):
+                exception(rec, "BR-04", "תיק מזונות: לא מחשבים. להחלטת רונית")
+            elif not same_employer(rec.get("addressee")):
+                exception(rec, "BR-19", f"הצו לא ממוען למעסיק (נמען: {rec.get('addressee') or 'חסר'})")
+            elif rec.get("is_signed") is not True:
+                exception(rec, "BR-19", "אין חתימה או חותמת של הלשכה (או שלא אושרה)")
+            elif not case:
+                exception(rec, "BR-15", "חסר מספר תיק")
+            elif case in kept:
+                kept[case]["urgent"] |= rec["is_resend"]
+                out["duplicates"].append({"record": rec, "rule": "BR-07",
+                                          "reason": f"כפילות: התיק כבר התקבל ב-{kept[case]['record']['source_file']}"})
+            elif case in active:
+                out["duplicates"].append({"record": rec, "rule": "BR-07",
+                                          "reason": "התיק כבר פעיל ב-עיקולים_פעילים.csv. לא נוסף ניכוי שני"})
+            else:
+                kept[case] = {"record": rec, "urgent": rec["is_resend"]}
+                out["orders"].append(kept[case])
+        elif doc_type == "cancellation":
+            if case in active:
+                out["cancellations"].append({"record": rec, "active_row": active[case], "status": "closed",
+                                             "deduction": 0, "rule": "BR-09"})
+            else:
+                exception(rec, "BR-09", f"הודעת ביטול לתיק שלא מופיע ב-עיקולים_פעילים.csv ({case or 'חסר'})")
+        elif doc_type == "internal_note":
+            out["notes"].append({"record": rec, "rule": "BR-06", "reason": "פתק פנימי: מתעדים. הניכוי לא משתנה"})
+        elif doc_type == "general_notice":
+            out["notices"].append({"record": rec, "reason": "הודעה כללית: מתעדים בלבד"})
+        elif doc_type == "summary_list":
+            out["summary_lists"].append({"record": rec, "rule": "BR-05", "reason": "רשימת ריכוז: אינה צו"})
+        elif doc_type == "unreadable":
+            exception(rec, "BR-15", "מסמך לא קריא")
+        else:
+            exception(rec, "BR-15", f"סוג מסמך לא מוכר: {doc_type}")
+
+    # BR-05: the summary list is not an order. Report cases still waiting for a signed order.
+    # No dedupe against it (PRD Phase 3): it only reports.
+    for row in summary_rows:
+        case = normalize_case_number(row["מס' תיק"])
+        entry = {"case_number": case, "debtor_name": row["שם החייב"], "row": row}
+        if case in active:
+            out["summary_known"].append({**entry, "reason": "כבר פעיל ב-עיקולים_פעילים.csv"})
+        elif case in kept:
+            out["summary_known"].append({**entry, "reason": "התקבל צו חתום בריצה זו"})
+        else:
+            out["summary_pending"].append({**entry, "reason": "ממתין לצו חתום. לא מנכים לפי הרשימה"})
+    return out

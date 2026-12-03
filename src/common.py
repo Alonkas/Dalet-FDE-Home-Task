@@ -62,3 +62,12 @@ def parse_amount(value: str) -> Decimal | None:
         return Decimal(cleaned)
     except InvalidOperation:
         raise ValueError(f"invalid amount: {value!r}") from None
+
+
+EMPLOYER = 'חברת הדוגמה בע"מ'
+
+
+def same_employer(name) -> bool:
+    """BR-19: is the document addressed to us? Ignores spaces, quotes and gershayim."""
+    squash = lambda s: re.sub(r"[\s\"'״׳.]", "", s or "")
+    return bool(name) and squash(name) == squash(EMPLOYER)
