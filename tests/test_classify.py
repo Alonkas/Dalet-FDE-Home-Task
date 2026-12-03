@@ -1,5 +1,4 @@
 """Phase 3 checks (PRD §9): classification and dedupe on the November fixture."""
-import json
 from datetime import date
 from decimal import Decimal
 
@@ -95,6 +94,6 @@ def test_process_command_end_to_end(extracted):
     rows[0].update(status="approved", reviewed_by="רונית")
     write_review(rows, out / "review.csv")
     assert main(["process", "--out", str(out)]) == 0
-    routing = json.loads((out / "routing.json").read_text(encoding="utf-8"))
-    assert len(routing["exceptions"]) >= 21  # every row without a status
-    assert len(routing["summary_pending"]) == 3
+    report = (out / "exceptions.md").read_text(encoding="utf-8")
+    assert report.count("| BR-17 |") >= 21  # every row without a status
+    assert report.count("| BR-05 |") == 3  # summary list: pending a signed order

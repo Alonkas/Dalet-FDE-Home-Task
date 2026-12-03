@@ -1,4 +1,4 @@
-"""Business rules: protected table, category mapping, classify + dedupe, employee match (later: calculate)."""
+"""Business rules: protected table, category mapping, classify + dedupe, employee match, calculate."""
 import re
 from datetime import date
 from decimal import Decimal
@@ -261,3 +261,116 @@ def match_employees(orders: list[dict], employees: list[dict]) -> dict:
         out["matched"].append({**entry, "employee": emp, "category": cat, "net": net, "daily": daily,
                                "warnings": warnings})
     return out
+
+
+# --- Phase 5: calculation ----------------------------------------------------------------
+
+ZERO = Decimal(0)
+
+
+def deduction_for(net: Decimal, protected: Decimal, existing: Decimal, debt: Decimal) -> tuple[Decimal, Decimal]:
+    """PRD §6: available = max(0, net - protected - existing); deduction = min(available, debt)."""
+    available = max(ZERO, net - protected - existing)
+    return available, min(available, debt)
+
+
+def _note_cases(notes, active_rows, employees) -> tuple[list, list]:
+    """BR-06: link each internal note to the employee's active garnishments, by ID, else by name.
+    Returns (linked notes with their case numbers, unlinked notes as exceptions)."""
+    by_id = {normalize_id(e["תעודת_זהות"]): e["מספר_עובד"] for e in employees}
+    linked, unlinked = [], []
+    for n in notes:
+        rec = n["record"]
+        number = by_id.get(rec["debtor_id"]) if rec.get("debtor_id") else None
+        name = _squash_name(rec.get("debtor_name"))
+        rows = [r for r in active_rows
+                if (number and r["מספר_עובד"] == number) or (not number and name and _squash_name(r["שם_מלא"]) == name)]
+        if rows:
+            linked.append({**n, "cases": [normalize_case_number(r["מספר_תיק"]) for r in rows]})
+        else:
+            unlinked.append({"record": rec, "rule": "BR-06", "urgent": False,
+                             "reason": f"פתק פנימי שלא שויך לעיקול פעיל (שם: {rec.get('debtor_name') or 'חסר'})"})
+    return linked, unlinked
+
+
+def calculate(matched: list[dict], active_rows: list[dict], cancellations: list[dict], notes: list[dict],
+              employees: list[dict], table: dict) -> dict:
+    """Deduction for every garnishment of every employee: the existing ones in עיקולים_פעילים.csv
+    and the new valid orders from match_employees().
+
+    Per employee, garnishments are taken in received-date order (BR-11): the protected amount counts
+    once, and each one gets what the earlier ones left. Existing rows: under A6 the balance is
+    יתרת_חוב minus ניכוי_בחודש_האחרון, and the existing monthly amount is kept as a ceiling.
+    Returns garnishments (one per case), monthly (employee number -> total, BR-18), notes (linked),
+    exceptions (BR-13 balance reached 0, unlinked notes, cannot compute)."""
+    by_number = {e["מספר_עובד"]: e for e in employees}
+    closed = {normalize_case_number(c["active_row"]["מספר_תיק"]) for c in cancellations}
+    linked, exceptions = _note_cases(notes, active_rows, employees)
+    disputed = {case for n in linked for case in n["cases"]}
+
+    items = []
+    for r in active_rows:
+        case = normalize_case_number(r["מספר_תיק"])
+        debt, last = parse_amount(r["יתרת_חוב"]) or ZERO, parse_amount(r["ניכוי_בחודש_האחרון"]) or ZERO
+        status = "closed" if case in closed else "active_disputed" if case in disputed else "active"
+        items.append({"kind": "existing", "row": r, "record": None, "urgent": False, "number": r["מספר_עובד"],
+                      "case": case, "creditor": r["זוכה"], "received": parse_date(r["התקבל_בתאריך"]),
+                      "balance": max(ZERO, debt - last), "cap": last, "status": status,
+                      "notes": [f"הנחה A6: יתרת_חוב {debt:,} היא לפני הניכוי האחרון ({last:,}). "
+                                f"יתרה מעודכנת {max(ZERO, debt - last):,} (שאלה פתוחה 10)"]})
+    for m in matched:
+        rec = m["record"]
+        items.append({"kind": "new", "row": None, "record": rec, "urgent": m["urgent"],
+                      "number": m["employee"]["מספר_עובד"], "case": rec["case_number"], "creditor": rec["creditor"],
+                      "received": rec["received_date"], "balance": rec["debt_amount"], "cap": None,
+                      "status": "active", "notes": list(m["warnings"])})
+    items.sort(key=lambda i: (i["number"], i["received"] or date.max))
+
+    monthly = {e["מספר_עובד"]: ZERO for e in employees}
+    for it in items:
+        emp = by_number.get(it["number"])
+        it.update(employee=emp, net=None, protected=None, category=None, available=None, case_letter=None,
+                  deduction=ZERO)
+        if emp and emp["סוג_שכר"] == DAILY and "שכר יומי – הסכום ישתנה מחודש לחודש" not in it["notes"]:
+            it["notes"].append("שכר יומי – הסכום ישתנה מחודש לחודש")  # A10
+        if it["status"] == "closed":
+            it["notes"].append("בוטל בהודעת ביטול (BR-09). ניכוי 0")
+        elif it["balance"] <= 0:
+            it["status"] = "awaiting_bureau"
+            it["notes"].append("היתרה 0: ניכוי 0, ממתין לאישור הלשכה (BR-13)")
+            exceptions.append({"record": it["record"] or it["row"], "rule": "BR-13", "urgent": it["urgent"],
+                               "employee": emp, "reason": f"תיק {it['case']}: היתרה 0. עוצרים ניכוי, לא סוגרים"})
+        else:
+            cat = category(emp["מצב_משפחתי"], emp["מספר_ילדים"]) if emp else None
+            try:
+                net = parse_amount(emp["שכר_נטו_חודש_אחרון"]) if emp else None
+            except ValueError:
+                net = None
+            if cat is None or net is None or net < 0 or net > NET_SANITY_MAX:
+                it["notes"].append("לא חושב: חסר נתון עובד. ניכוי 0 עד החלטה")
+                exceptions.append({"record": it["record"] or it["row"], "rule": "BR-15", "urgent": it["urgent"],
+                                   "employee": emp, "reason": f"תיק {it['case']}: אי אפשר לחשב ניכוי "
+                                                             "(עובד לא נמצא, מצב משפחתי או נטו חסר/לא סביר)"})
+                continue
+            protected = table["amounts"][cat]
+            available, ded = deduction_for(net, protected, monthly[it["number"]], it["balance"])
+            if it["cap"] is not None and it["cap"] < ded:
+                ded = it["cap"]
+                it["notes"].append(f"הניכוי הקיים {it['cap']:,} נשאר: בתוך הפנוי ({available:,})")
+            elif it["cap"] is not None and it["cap"] > ded:
+                it["notes"].append(f"הניכוי ירד מ-{it['cap']:,} ל-{ded:,}: הפנוי השתנה")
+            if available == 0:
+                it["notes"].append("נטו קטן מהמוגן: מועסק, ניכוי 0 (BR-12)")
+            it.update(net=net, protected=protected, category=cat, available=available, deduction=ded,
+                      case_letter="א" if available == 0 else "ב" if available <= it["balance"] else "ג")
+            monthly[it["number"]] += ded
+            if it["balance"] - ded == 0:
+                it["status"] = "awaiting_bureau"
+                it["notes"].append("היתרה תגיע ל-0 אחרי הניכוי: ממתין לאישור הלשכה (BR-13)")
+                exceptions.append({"record": it["record"] or it["row"], "rule": "BR-13", "urgent": it["urgent"],
+                                   "employee": emp, "reason": f"תיק {it['case']}: היתרה תגיע ל-0 אחרי ניכוי "
+                                                             f"{ded:,}. עוצרים ניכוי מהחודש הבא, לא סוגרים"})
+    for it in items:
+        it["new_balance"] = it["balance"] - it["deduction"]
+        it["net_to_pay"] = it["net"] - monthly[it["number"]] if it["net"] is not None else None
+    return {"garnishments": items, "monthly": monthly, "notes": linked, "exceptions": exceptions}
