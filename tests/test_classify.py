@@ -6,26 +6,9 @@ from decimal import Decimal
 import pytest
 
 from src.cli import main
-from src.common import load_csv
-from src.extract import load_review, read_review, write_review
+from src.extract import read_review, write_review
 from src.rules import classify
-from tests.conftest import DATA, EMPLOYER
-
-
-@pytest.fixture
-def routing(extracted):
-    """Ronit approves every readable row; the fax gets is_signed=true after she checks the original."""
-    out, _ = extracted
-    rows = read_review(out / "review.csv")
-    for row in rows:
-        if row["doc_type"] != "unreadable":
-            row.update(status="approved", reviewed_by="רונית")
-        if row["source_file"].startswith("FW"):
-            row.update(status="corrected", is_signed="true")
-    write_review(rows, out / "review.csv")
-    approved = load_review(out / "review.csv")["approved"]
-    summary = load_csv(DATA / "ריכוז צווים 24-11-2026.csv")
-    return classify(approved, load_csv(DATA / "עיקולים_פעילים.csv"), summary)
+from tests.conftest import EMPLOYER
 
 
 def cases(entries):

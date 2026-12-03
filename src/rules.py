@@ -1,4 +1,4 @@
-"""Business rules: protected table, category mapping, classify + dedupe (later: match, calculate)."""
+"""Business rules: protected table, category mapping, classify + dedupe, employee match (later: calculate)."""
 import re
 from datetime import date
 from decimal import Decimal
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pymupdf
 
-from .common import normalize_case_number, same_employer
+from .common import normalize_case_number, normalize_id, parse_amount, parse_date, same_employer
 
 PROCEDURE_DIR = Path(__file__).resolve().parent.parent / "data"
 PROCEDURE_GLOB = "נוהל עיקולי שכר (עודכן *).pdf"
@@ -184,4 +184,80 @@ def classify(records: list[dict], active_rows: list[dict], summary_rows: list[di
             out["summary_known"].append({**entry, "reason": "התקבל צו חתום בריצה זו"})
         else:
             out["summary_pending"].append({**entry, "reason": "ממתין לצו חתום. לא מנכים לפי הרשימה"})
+    return out
+
+
+# --- Phase 4: employee match & routing ---------------------------------------------------
+
+# ponytail: fixed sanity ceiling for monthly net (Liat Mizrahi: 128,000). Move to config if it varies.
+NET_SANITY_MAX = Decimal("50000")
+DAILY = "יומי"
+
+
+def _squash_name(name) -> str:
+    """Names equal up to spaces, dashes and quotes ('שירה כהן טל' == 'שירה כהן-טל')."""
+    return re.sub(r"[\s\-‐-―\"'״׳]", "", name or "")
+
+
+def match_employees(orders: list[dict], employees: list[dict]) -> dict:
+    """Give every order from classify() one decision (BR-02, BR-10, BR-15).
+
+    Returns lists: matched (go on to Phase 5), not_employed (reply 'not employed', with the
+    leave date if any), exceptions (to Ronit). Alimony is already routed out by classify(),
+    by case_type only (A11): the employee file has no alimony field."""
+    by_id = {normalize_id(e["תעודת_זהות"]): e for e in employees}
+    by_name = {}
+    for e in employees:
+        by_name.setdefault(_squash_name(e["שם_מלא"]), []).append(e)
+    out = {"matched": [], "not_employed": [], "exceptions": []}
+
+    def exception(entry, rule, reason, employee=None):
+        out["exceptions"].append({"record": entry["record"], "rule": rule, "reason": reason,
+                                  "employee": employee, "urgent": entry["urgent"]})
+
+    for entry in orders:
+        rec = entry["record"]
+        emp = by_id.get(rec["debtor_id"]) if rec["debtor_id"] else None  # BR-02: ID only
+        if emp is None:
+            same_name = by_name.get(_squash_name(rec["debtor_name"]), [])
+            if same_name:
+                ids = ", ".join(e["תעודת_זהות"] for e in same_name)
+                exception(entry, "BR-02", f"ת.ז חשודה: {rec['debtor_id']} לא נמצאה, אבל יש עובד באותו שם "
+                                          f"({ids})", same_name[0])
+            else:
+                out["not_employed"].append({**entry, "employee": None, "left_on": None, "rule": "BR-10",
+                                            "reason": "לא נמצא עובד עם ת.ז זו"})
+            continue
+        left_on = parse_date(emp["סיום_עבודה"])
+        order_date = rec["doc_date"] or rec["received_date"]
+        if left_on and order_date and left_on < order_date:
+            out["not_employed"].append({**entry, "employee": emp, "left_on": left_on, "rule": "BR-10",
+                                        "reason": f"העובד עזב ב-{left_on:%d.%m.%Y}, לפני תאריך הצו"})
+            continue
+        if rec["debt_amount"] is None:
+            exception(entry, "BR-15", "סכום החוב חסר או לא קריא", emp)
+            continue
+        flagged = "debt_amount" in (rec.get("check_first") or "")
+        if flagged and (rec.get("status") or "").strip().lower() != "corrected":
+            amount_warnings = [w for w in rec["warnings"] if "סכום" in w] or rec["warnings"]
+            exception(entry, "BR-15", "סכום לא ברור: " + " | ".join(amount_warnings), emp)
+            continue
+        cat = category(emp["מצב_משפחתי"], emp["מספר_ילדים"])
+        if cat is None:
+            exception(entry, "BR-15", f"חסר נתון לחישוב: מצב משפחתי '{emp['מצב_משפחתי'] or 'ריק'}', "
+                                      f"ילדים '{emp['מספר_ילדים']}'", emp)
+            continue
+        net = parse_amount(emp["שכר_נטו_חודש_אחרון"])
+        if net is None or net < 0 or net > NET_SANITY_MAX:
+            exception(entry, "BR-15", f"נטו לא סביר: {emp['שכר_נטו_חודש_אחרון'] or 'חסר'} "
+                                      f"(סף: {NET_SANITY_MAX:,})", emp)
+            continue
+        warnings = []
+        if _squash_name(rec["debtor_name"]) != _squash_name(emp["שם_מלא"]):
+            warnings.append(f"השם בצו ({rec['debtor_name']}) שונה מהשם בקובץ ({emp['שם_מלא']})")
+        daily = emp["סוג_שכר"] == DAILY
+        if daily:
+            warnings.append("שכר יומי – הסכום ישתנה מחודש לחודש")  # A10: not an exception
+        out["matched"].append({**entry, "employee": emp, "category": cat, "net": net, "daily": daily,
+                               "warnings": warnings})
     return out

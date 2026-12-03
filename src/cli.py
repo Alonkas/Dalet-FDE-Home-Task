@@ -31,7 +31,7 @@ def _extract(args) -> int:
 
 def _process(args) -> int:
     from .extract import _json_default, load_review
-    from .rules import classify
+    from .rules import classify, match_employees
 
     review = Path(args.out) / "review.csv"
     if not review.exists():
@@ -43,9 +43,12 @@ def _process(args) -> int:
     routing = classify(hitl["approved"], load_csv(data / "עיקולים_פעילים.csv"), summary)
     routing["exceptions"] = [{"record": r, "rule": "BR-17", "reason": r["reason"]}
                              for r in hitl["exceptions"]] + routing["exceptions"]
+    match = match_employees(routing.pop("orders"), load_csv(data / "עובדים.csv"))
+    routing["matched"], routing["not_employed"] = match["matched"], match["not_employed"]
+    routing["exceptions"] += match["exceptions"]
     routing["redo"] = [{"row_id": r["row_id"], "source_file": r["source_file"], "page": r["page"],
                         "note": r["note"]} for r in hitl["redo"]]
-    # ponytail: interim Phase 3 output; Phase 6 turns it into emails, exceptions.md and summary.md.
+    # ponytail: interim Phase 3-4 output; Phase 6 turns it into emails, exceptions.md and summary.md.
     (Path(args.out) / "routing.json").write_text(
         json.dumps(routing, ensure_ascii=False, indent=2, default=_json_default), encoding="utf-8")
     print(", ".join(f"{k}: {len(v)}" for k, v in routing.items()))
