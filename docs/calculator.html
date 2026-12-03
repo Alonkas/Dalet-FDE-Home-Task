@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מחשבון ניכוי עיקול שכר</title>
+<style>
+  :root { --p50:#EEEDFE; --p600:#534AB7; --p800:#3C3489; --c50:#FAECE7; --c600:#993C1D; --c800:#712B13; --t50:#E1F5EE; --t600:#0F6E56; --t800:#085041; --g50:#F1EFE8; --g600:#5F5E5A; --text:#2C2C2A; --muted:#5F5E5A; --bg:#FAFAF7; --card:#FFF; --border:#D3D1C7; --danger:#A32D2D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  header { padding: 24px 32px 8px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 17px; font-weight: 500; margin: 0 0 12px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  main { display: flex; gap: 24px; padding: 16px 32px 32px; flex-wrap: wrap; align-items: flex-start; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  .inputs { flex: 0 1 360px; }
+  .results { flex: 1 1 420px; }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; color: var(--muted); }
+  input, select { width: 100%; font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); }
+  input:focus, select:focus { outline: 2px solid var(--p600); outline-offset: 1px; }
+  .err { color: var(--danger); font-size: 13px; min-height: 18px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .row { display: flex; gap: 12px; } .row > div { flex: 1; }
+  .case { border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+  .case b { display: block; font-size: 16px; font-weight: 500; }
+  .case.a { background: var(--g50); color: var(--g600); }
+  .case.b { background: var(--p50); color: var(--p800); }
+  .case.c { background: var(--t50); color: var(--t800); }
+  .steps { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; font-size: 15px; margin-bottom: 16px; }
+  .steps .v { font-variant-numeric: tabular-nums; text-align: left; direction: ltr; }
+  .steps .total { font-weight: 600; border-top: 1px solid var(--border); padding-top: 6px; }
+  .bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin: 8px 0 4px; border: 1px solid var(--border); }
+  .bar div { height: 100%; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 4px; background: var(--c); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  th, td { border: 1px solid var(--border); padding: 5px 8px; text-align: right; }
+  th { background: var(--g50); font-weight: 500; }
+  td.n { font-variant-numeric: tabular-nums; }
+  tr.wait td { background: var(--c50); color: var(--c800); }
+  .warn { background: var(--c50); color: var(--c800); border-radius: 8px; padding: 8px 12px; font-size: 14px; margin-bottom: 12px; }
+  .ptable td, .ptable th { font-size: 13px; }
+  .ptable tr.on td { background: var(--p50); color: var(--p800); font-weight: 500; }
+</style>
+</head>
+<body>
+<header>
+  <h1>מחשבון ניכוי עיקול שכר</h1>
+  <p>מזינים נטו, מצב משפחתי וחוב. המחשבון מראה את הניכוי, את הנטו לתשלום, את הערך לעמודה <code>ניכוי_עיקול_חודשי</code>, ומתי היתרה מגיעה ל-0.</p>
+  <p>בתהליך האמיתי, הנתונים מהצו (חוב, ת.ז, מספר תיק) נכנסים לחישוב רק אחרי אישור אנושי מול הצו הסרוק (HITL).</p>
+</header>
+<main>
+<section class="card inputs" aria-labelledby="inTitle">
+  <h2 id="inTitle">נתונים</h2>
+  <label for="preset">דוגמה מהדואר של נובמבר (לא חובה)</label>
+  <select id="preset"><option value="">— הזנה ידנית —</option></select>
+
+  <label for="net">שכר נטו חודשי (₪)</label>
+  <input id="net" type="number" min="0" step="1" inputmode="numeric">
+  <div class="err" id="netErr"></div>
+
+  <div class="row">
+    <div>
+      <label for="status">מצב משפחתי</label>
+      <select id="status">
+        <option value="single">רווק/ה</option>
+        <option value="married">נשוי/אה</option>
+        <option value="divorced">גרוש/ה</option>
+        <option value="singleParent">הורה יחיד</option>
+      </select>
+    </div>
+    <div>
+      <label for="kids">מספר ילדים</label>
+      <input id="kids" type="number" min="0" step="1" value="0">
+    </div>
+  </div>
+  <div class="err" id="kidsErr"></div>
+
+  <label for="existing">ניכויי עיקול קיימים לעובד (₪)</label>
+  <input id="existing" type="number" min="0" step="1" value="0">
+  <div class="note">עיקולים שהתקבלו לפני הצו הזה. הסכום המוגן נספר פעם אחת לעובד.</div>
+  <div class="err" id="existingErr"></div>
+
+  <label for="debt">יתרת חוב בצו (₪)</label>
+  <input id="debt" type="number" min="0" step="1">
+  <div class="err" id="debtErr"></div>
+</section>
+
+<section class="card results" aria-live="polite" aria-labelledby="outTitle">
+  <h2 id="outTitle">תוצאה</h2>
+  <div id="out"><p class="note">מלאו נטו ויתרת חוב כדי לראות תוצאה.</p></div>
+</section>
+
+<section class="card" style="flex:1 1 100%">
+  <h2>טבלת הסכומים המוגנים</h2>
+  <div class="warn">הטבלה מהנוהל של 03-2024. היא מתעדכנת כל ינואר בתהליך מקביל (נפרד מהטיפול החודשי בדואר), והחישוב רק קורא את הטבלה המאושרת האחרונה. לפני שימוש אמיתי צריך טבלה עדכנית.</div>
+  <table class="ptable" id="ptable"></table>
+</section>
+</main>
+
+<script>
+const PROTECTED = [
+  { key: 'single',      label: 'יחיד',                     amount: 2463 },
+  { key: 'couple',      label: 'בני זוג',                  amount: 3694 },
+  { key: 'couple1',     label: 'בני זוג + ילד',            amount: 4285 },
+  { key: 'couple2',     label: 'בני זוג + 2 ילדים ומעלה',  amount: 4876 },
+  { key: 'parent1',     label: 'הורה יחיד + ילד',          amount: 4033 },
+  { key: 'parent2',     label: 'הורה יחיד + 2 ילדים ומעלה', amount: 5018 }
+];
+const byKey = Object.fromEntries(PROTECTED.map(p => [p.key, p]));
+
+function category(status, kids) {
+  if (status === 'married') return kids === 0 ? 'couple' : kids === 1 ? 'couple1' : 'couple2';
+  if (kids === 0) return 'single';
+  return kids === 1 ? 'parent1' : 'parent2';
+}
+
+function calc({ net, status, kids, existing, debt }) {
+  const cat = byKey[category(status, kids)];
+  const available = Math.max(0, net - cat.amount - existing);
+  const deduction = Math.min(available, debt);
+  const kase = available === 0 ? 'a' : available <= debt ? 'b' : 'c';
+  // payrollColumn: הערך לעמודה ניכוי_עיקול_חודשי ב-עובדים.csv = סכום כל הניכויים הפעילים של העובד (BR-18)
+  return { cat, available, deduction, netToPay: net - existing - deduction, newDebt: debt - deduction, payrollColumn: existing + deduction, kase };
+}
+
+function schedule(monthly, debt) {
+  const rows = []; let left = debt;
+  while (left > 0 && monthly > 0 && rows.length < 120) {
+    const d = Math.min(monthly, left); left -= d; rows.push({ d, left });
+  }
+  return rows;
+}
+
+const PRESETS = [
+  { name: 'מיכל אהרוני – 612077-02-26', net: 11400, status: 'married', kids: 2, existing: 0, debt: 62000 },
+  { name: 'נועה חדד – 447102-08-26', net: 3900, status: 'singleParent', kids: 2, existing: 0, debt: 15300 },
+  { name: 'אבי שמואלי – 501234-06-25', net: 9200, status: 'single', kids: 0, existing: 0, debt: 38450 },
+  { name: 'יוסי בן דוד – 290316-04-26', net: 2900, status: 'single', kids: 0, existing: 0, debt: 7840 },
+  { name: 'סאמר חורי – 266904-10-26 (יומי)', net: 6300, status: 'single', kids: 0, existing: 0, debt: 9450 },
+  { name: 'עומר נחום – 845113-11-26', net: 10500, status: 'single', kids: 0, existing: 0, debt: 1150 },
+  { name: 'קרן לוי – 771035-11-26', net: 8100, status: 'divorced', kids: 0, existing: 0, debt: 14300 },
+  { name: 'רחל וקנין – 771036-11-26', net: 5600, status: 'singleParent', kids: 1, existing: 0, debt: 6900 },
+  { name: 'שני דהן – 790412-11-26', net: 8900, status: 'married', kids: 1, existing: 0, debt: 9750 },
+  { name: 'דוד פרץ – עיקול נוסף (היפותטי)', net: 8300, status: 'married', kids: 4, existing: 2100, debt: 10000 }
+];
+
+const fmt = n => n.toLocaleString('he-IL') + ' ₪';
+const $ = id => document.getElementById(id);
+const CASES = {
+  a: ['מקרה א׳ – אין מה לנכות', 'הנטו לא גבוה מהסכום המוגן (פחות ניכויים קיימים). הניכוי 0. עונים ללשכה: "מועסק, ניכוי 0".'],
+  b: ['מקרה ב׳ – החוב גדול מהפנוי', 'מנכים את כל הפנוי. הנטו לתשלום שווה לסכום המוגן (פחות ניכויים קיימים).'],
+  c: ['מקרה ג׳ – החוב קטן מהפנוי', 'מנכים את כל החוב. העובד מקבל את כל השאר: נטו − חוב.']
+};
+
+function readInt(id, errId, { required, label }) {
+  const raw = $(id).value.trim(); const err = $(errId);
+  if (raw === '') { err.textContent = required ? `צריך להזין ${label}.` : ''; return required ? null : 0; }
+  const v = Number(raw);
+  if (!Number.isFinite(v) || v < 0) { err.textContent = `${label} חייב להיות מספר 0 או יותר.`; return null; }
+  err.textContent = ''; return v;
+}
+
+function render() {
+  const net = readInt('net', 'netErr', { required: true, label: 'נטו' });
+  const kidsRaw = readInt('kids', 'kidsErr', { required: false, label: 'מספר ילדים' });
+  const existing = readInt('existing', 'existingErr', { required: false, label: 'ניכויים קיימים' });
+  const debt = readInt('debt', 'debtErr', { required: true, label: 'יתרת חוב' });
+  const kids = kidsRaw === null ? null : Math.floor(kidsRaw);
+  const status = $('status').value;
+  drawTable(kids === null ? null : category(status, kids));
+  if ([net, kids, existing, debt].includes(null)) {
+    $('out').innerHTML = '<p class="note">תקנו את השדות המסומנים כדי לראות תוצאה.</p>'; return;
+  }
+  const r = calc({ net, status, kids, existing, debt });
+  const warns = [];
+  if (status === 'divorced' && kids > 0) warns.push('גרוש/ה עם ילדים לא מופיע בטבלה. המחשבון מסווג כהורה יחיד. זו הנחה שצריך לאשר מול רונית.');
+  if (net > 50000) warns.push('נטו גבוה מאוד. לבדוק טעות הקלדה (למשל ליאת מזרחי: 128,000).');
+  if (debt === 0) warns.push('יתרת החוב 0: לא מנכים. התיק נשאר "ממתין לאישור הלשכה" עד שמגיעה הודעת ביטול.');
+
+  const rows = schedule(r.deduction, debt);
+  const total = net || 1;
+  const prot = Math.min(net, r.cat.amount);
+  const ex = Math.min(existing, Math.max(0, net - prot));
+  const rest = net - prot - ex - r.deduction;
+
+  $('out').innerHTML = `
+    ${warns.map(w => `<div class="warn">${w}</div>`).join('')}
+    <div class="case ${r.kase}"><b>${CASES[r.kase][0]}</b>${CASES[r.kase][1]}</div>
+    <div class="steps">
+      <span>שכר נטו</span><span class="v">${fmt(net)}</span>
+      <span>סכום מוגן (${r.cat.label})</span><span class="v">− ${fmt(r.cat.amount)}</span>
+      <span>ניכויים קיימים</span><span class="v">− ${fmt(existing)}</span>
+      <span class="total">פנוי לעיקול</span><span class="v total">${fmt(r.available)}</span>
+      <span>יתרת חוב</span><span class="v">${fmt(debt)}</span>
+      <span class="total">ניכוי החודש (הקטן מבין פנוי וחוב)</span><span class="v total">${fmt(r.deduction)}</span>
+      <span class="total">נטו לתשלום לעובד</span><span class="v total">${fmt(r.netToPay)}</span>
+      <span>יתרת חוב אחרי החודש</span><span class="v">${fmt(r.newDebt)}</span>
+    </div>
+    <div class="case c" style="margin-bottom:16px"><b>עדכון מערכת השכר: ${fmt(r.payrollColumn)}</b>הערך שנכתב לעמודה <code>ניכוי_עיקול_חודשי</code> ב-<code>עובדים.csv</code>: ניכויים קיימים + הניכוי החדש. נכתב רק אחרי אישור רונית. העמודות הקיימות לא משתנות.</div>
+    <div class="bar" role="img" aria-label="חלוקת הנטו: מוגן ${prot}, ניכויים קיימים ${ex}, ניכוי חדש ${r.deduction}, נשאר לעובד ${rest}">
+      <div style="width:${prot/total*100}%;background:#AFA9EC"></div>
+      <div style="width:${ex/total*100}%;background:#B4B2A9"></div>
+      <div style="width:${r.deduction/total*100}%;background:#F0997B"></div>
+      <div style="width:${rest/total*100}%;background:#5DCAA5"></div>
+    </div>
+    <div class="legend">
+      <span style="--c:#AFA9EC">מוגן</span><span style="--c:#B4B2A9">ניכויים קיימים</span>
+      <span style="--c:#F0997B">ניכוי לעיקול הזה</span><span style="--c:#5DCAA5">מעל המוגן, נשאר לעובד</span>
+    </div>
+    ${scheduleHtml(rows, net, existing)}`;
+}
+
+function scheduleHtml(rows, net, existing) {
+  if (!rows.length) return '<p class="note" style="margin-top:16px">אין ניכוי, ולכן אין לוח חודשים.</p>';
+  const shown = rows.length > 12 ? [...rows.slice(0, 10), null, rows[rows.length - 1]] : rows;
+  const body = shown.map(row => {
+    if (!row) return '<tr><td colspan="4">…</td></tr>';
+    const m = rows.indexOf(row) + 1;
+    return `<tr><td>${m}</td><td class="n">${fmt(row.d)}</td><td class="n">${fmt(net - existing - row.d)}</td><td class="n">${fmt(row.left)}</td></tr>`;
+  }).join('');
+  return `<h2 style="margin-top:20px">לוח חודשים (בהנחה שהנטו לא משתנה)</h2>
+    <table><tr><th>חודש</th><th>ניכוי</th><th>נטו לתשלום</th><th>יתרה אחרי</th></tr>${body}
+    <tr class="wait"><td>${rows.length + 1}+</td><td class="n">${fmt(0)}</td><td class="n">${fmt(net - existing)}</td><td>ממתין לאישור הלשכה. לא נסגר עד הודעת ביטול.</td></tr></table>
+    <p class="note">${rows.length} חודשים עד שהיתרה מגיעה ל-0. בפועל הלשכה יכולה להוסיף ריבית והוצאות. ולכן כשהיתרה מגיעה ל-0 עוצרים, ומבקשים מהלשכה יתרה מעודכנת או הודעת ביטול.</p>`;
+}
+
+function drawTable(activeKey) {
+  $('ptable').innerHTML = '<tr><th>קטגוריה</th><th>סכום מוגן לחודש</th></tr>' +
+    PROTECTED.map(p => `<tr class="${p.key === activeKey ? 'on' : ''}"><td>${p.label}</td><td>${fmt(p.amount)}</td></tr>`).join('');
+}
+
+PRESETS.forEach((p, i) => $('preset').add(new Option(p.name, i)));
+$('preset').addEventListener('change', e => {
+  const p = PRESETS[e.target.value]; if (!p) return;
+  $('net').value = p.net; $('status').value = p.status; $('kids').value = p.kids;
+  $('existing').value = p.existing; $('debt').value = p.debt; render();
+});
+['net', 'status', 'kids', 'existing', 'debt'].forEach(id => $(id).addEventListener('input', () => { $('preset').value = ''; render(); }));
+drawTable(null);
+
+(function selfCheck() {
+  const t = (args, deduction, netToPay) => {
+    const r = calc(args);
+    console.assert(r.deduction === deduction && r.netToPay === netToPay, 'calc failed', args, r);
+  };
+  t({ net: 11400, status: 'married', kids: 2, existing: 0, debt: 62000 }, 6524, 4876);
+  t({ net: 3900, status: 'singleParent', kids: 2, existing: 0, debt: 15300 }, 0, 3900);
+  t({ net: 10500, status: 'single', kids: 0, existing: 0, debt: 1150 }, 1150, 9350);
+  t({ net: 8100, status: 'divorced', kids: 0, existing: 0, debt: 14300 }, 5637, 2463);
+  t({ net: 5600, status: 'singleParent', kids: 1, existing: 0, debt: 6900 }, 1567, 4033);
+  t({ net: 8300, status: 'married', kids: 4, existing: 2100, debt: 10000 }, 1324, 4876);
+  console.assert(calc({ net: 8300, status: 'married', kids: 4, existing: 2100, debt: 10000 }).payrollColumn === 3424, 'payrollColumn failed');
+  console.assert(calc({ net: 3900, status: 'singleParent', kids: 2, existing: 0, debt: 15300 }).payrollColumn === 0, 'payrollColumn zero failed');
+  console.assert(schedule(6737, 38450).length === 6 && schedule(6737, 38450)[5].d === 4765, 'schedule failed');
+})();
+</script>
+</body>
+</html>

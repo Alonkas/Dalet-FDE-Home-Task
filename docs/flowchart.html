@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תרשים זרימה – עיקולי שכר</title>
+<style>
+  :root { --p50:#EEEDFE; --p600:#534AB7; --p800:#3C3489; --c50:#FAECE7; --c600:#993C1D; --c800:#712B13; --g50:#F1EFE8; --g600:#5F5E5A; --g800:#444441; --line:#888780; --text:#2C2C2A; --muted:#5F5E5A; --bg:#FAFAF7; --card:#FFFFFF; --border:#D3D1C7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  header { padding: 24px 32px 8px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  main { display: flex; gap: 24px; padding: 16px 32px 32px; align-items: flex-start; flex-wrap: wrap; }
+  .chart { flex: 0 1 680px; min-width: 320px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+  aside { flex: 1 1 320px; position: sticky; top: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; min-height: 200px; }
+  aside h2 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  aside .tag { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; margin-bottom: 12px; }
+  aside ul { margin: 0; padding-right: 20px; }
+  aside li { margin-bottom: 8px; font-size: 15px; }
+  aside code { background: var(--g50); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  aside pre { background: var(--g50); padding: 10px 12px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; }
+  .hint { color: var(--muted); font-size: 14px; }
+  aside table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13px; }
+  aside th, aside td { border: 1px solid var(--border); padding: 4px 6px; text-align: right; }
+  aside th { background: var(--g50); font-weight: 500; }
+  aside tr.x td { background: var(--c50); color: var(--c800); }
+  aside ol { padding-right: 20px; margin: 6px 0 0; }
+  aside ol li { margin-bottom: 4px; }
+  .node { cursor: pointer; }
+  .node rect { transition: stroke-width .15s; }
+  .node:hover rect, .node:focus rect { stroke-width: 2; }
+  .node:focus { outline: none; }
+  .node.active rect { stroke-width: 2.5; }
+  .purple rect { fill: var(--p50); stroke: var(--p600); } .purple .t1 { fill: var(--p800); } .purple .t2 { fill: var(--p600); }
+  .coral rect { fill: var(--c50); stroke: var(--c600); } .coral .t1 { fill: var(--c800); } .coral .t2 { fill: var(--c600); }
+  .gray rect { fill: var(--g50); stroke: var(--g600); } .gray .t1 { fill: var(--g800); } .gray .t2 { fill: var(--g600); }
+  .t1 { font-size: 14px; font-weight: 600; } .t2 { font-size: 12px; }
+  .arr { stroke: var(--line); stroke-width: 1.2; fill: none; }
+  .legend { font-size: 12px; fill: var(--muted); }
+  .parallel rect, .arr.dashed { stroke-dasharray: 5 4; }
+  .io { margin-top: 14px; padding: 10px 12px; background: var(--g50); border-radius: 8px; font-size: 14px; }
+  .io p { margin: 0 0 4px; }
+  .io p:last-child { margin: 0; }
+  [hidden] { display: none !important; }
+  nav { display: flex; gap: 8px; padding: 12px 32px 0; }
+  nav button { font: inherit; font-size: 14px; padding: 6px 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); cursor: pointer; }
+  nav button[aria-selected="true"] { background: var(--p50); border-color: var(--p600); color: var(--p800); font-weight: 600; }
+  #pageMetrics { padding: 16px 32px 32px; max-width: 1000px; }
+  #pageMetrics .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
+  #pageMetrics h2 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
+  #pageMetrics ul { margin: 0; padding-right: 20px; }
+  #pageMetrics table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  #pageMetrics th, #pageMetrics td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; vertical-align: top; }
+  #pageMetrics th { background: var(--g50); font-weight: 500; }
+  #pageMetrics tr.x td { background: var(--c50); color: var(--c800); }
+  #pageMetrics code { background: var(--g50); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>תרשים זרימה – טיפול בצווי עיקול שכר</h1>
+  <p>הלוגיקה המתוקנת לפי REVIEW.md. לחצו על שלב כדי לראות את הפירוט שלו.</p>
+</header>
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-page="pageFlow">תרשים זרימה</button>
+  <button role="tab" aria-selected="false" data-page="pageMetrics">הבעיה ואיך מודדים</button>
+</nav>
+<section id="pageMetrics" hidden>
+  <div class="card">
+    <h2>מה הבעיה</h2>
+    <ul>
+      <li>כל חודש מגיעים עשרות צווי עיקול שכר מלשכות ההוצאה לפועל.</li>
+      <li>היום פקידה עושה הכל ידנית: פותחת מסמך, מחפשת עובד, מחשבת ניכוי, מעדכנת שכר ועונה ללשכה. זה לוקח <b>ימים</b>.</li>
+      <li>בחודשים האחרונים היו <b>טעויות שעלו כסף</b>: ניכוי-יתר מהעובד, או תשובה מאוחרת ללשכה.</li>
+      <li>המסמכים מגיעים בפורמטים שונים: PDF עם טקסט, PDF סרוק, תמונה, פקס מוקלד, פתק בכתב יד.</li>
+      <li>יש מקרים שאסור להחליט בהם לבד: מזונות, ת.ז חשודה, סכום לא קריא. הם צריכים להגיע לרונית.</li>
+      <li>הפתרון חייב לעבוד כל חודש, לא רק על דואר נובמבר 2026.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>איך נדע שזה באמת עובד</h2>
+    <p>מריצים את המערכת על דואר נובמבר, ומשווים את הפלט לתוצאות הצפויות (טבלת "דואר נובמבר" בשלב "חישוב ניכוי" ובסעיף 11 ב-PRD.md).</p>
+    <table>
+      <tr><th>מדד</th><th>איך מודדים</th><th>יעד</th></tr>
+      <tr><td>דיוק חילוץ</td><td>השדות שחולצו מול סט בדיקה מתויג של נובמבר</td><td>100% במספר תיק, ת.ז וסכום. כל השאר מסומן כחריג</td></tr>
+      <tr class="x"><td>אפס ניכוי-יתר</td><td>ניכויים שחורגים מהנוסחה (נטו − מוגן) או מיתרת החוב</td><td>0</td></tr>
+      <tr class="x"><td>חריגים שנתפסו</td><td>מקרים בעייתיים שהגיעו לדוח החריגים, מתוך כל המקרים הבעייתיים</td><td>100%</td></tr>
+      <tr><td>עמידה במועדים</td><td>טיוטות שמוכנות לפני המועד שבצו. צו באיחור מסומן כדחוף</td><td>100%</td></tr>
+      <tr><td>זמן טיפול</td><td>זמן מקבלת המסמך עד טיוטה מוכנה</td><td>מימים לדקות</td></tr>
+      <tr><td>אוטומציה</td><td>צווים שטופלו בלי התערבות, מתוך כל הצווים</td><td>מדד מעקב, לא יעד. עדיף חריג מטעות</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>בדיקות קבלה מעשיות</h2>
+    <ul>
+      <li><b>ניכויים:</b> לכל צו תקין, הסכום בפלט שווה לסכום הצפוי (למשל: מיכל אהרוני 6,524, יוסי בן דוד 437, נועה חדד 0).</li>
+      <li><b>חריגים:</b> כל המקרים הבאים מופיעים בדוח לרונית: מזונות (רון אזולאי), ת.ז חשודה (תומר גבאי), 4,200 או 42,000 (נדב אשכנזי), PDF מוצפן, קובץ ריק, חותמת על הסכום, 1,980 או 1,890.</li>
+      <li><b>כפילות:</b> אבי שמואלי מטופל פעם אחת בלבד, אף שהגיעו 2 סריקות.</li>
+      <li><b>ביטול:</b> גלית רוזן עוברת לסטטוס סגור, והניכוי שלה יורד ל-0.</li>
+      <li><b>לא מועסק:</b> שירה כהן-טל ואלון פרידמן מקבלים טיוטה "אינו מועסק", בלי ניכוי.</li>
+      <li><b>פיצול:</b> scan_1127 מפוצל ל-2 צווים (קרן לוי, רחל וקנין).</li>
+      <li><b>קבצי מקור:</b> <code>עובדים.csv</code> ו-<code>עיקולים_פעילים.csv</code> לא משתנים. כל הפלטים נכתבים ל-<code>output/</code>.</li>
+      <li><b>חודש הבא:</b> מריצים על תיקיית דואר אחרת בלי לשנות קוד. המערכת לא תלויה בנובמבר.</li>
+    </ul>
+  </div>
+</section>
+<main id="pageFlow">
+<div class="chart">
+<svg viewBox="0 0 680 1060" role="img" aria-labelledby="svgTitle">
+<title id="svgTitle">תרשים זרימה – טיפול בצווי עיקול שכר</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+<g class="node purple parallel" data-id="step0"><rect x="12" y="30" width="160" height="56" rx="8"/><text class="t1" x="92" y="51" text-anchor="middle">עדכון טבלה מוגנת</text><text class="t2" x="92" y="72" text-anchor="middle">תהליך מקביל · כל ינואר</text></g>
+<path d="M24 86 V704 H38" class="arr dashed" marker-end="url(#arrow)"/>
+<text class="legend" x="18" y="200" transform="rotate(-90 18 200)" text-anchor="middle">מספק טבלה מוגנת</text>
+
+<g class="node purple" data-id="intake"><rect x="190" y="30" width="300" height="56" rx="8"/><text class="t1" x="340" y="51" text-anchor="middle">קליטת מסמך</text><text class="t2" x="340" y="72" text-anchor="middle">חילוץ שדות, OCR, פיצול PDF</text></g>
+<line x1="340" y1="86" x2="340" y2="110" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node coral" data-id="hitl"><rect x="190" y="112" width="300" height="56" rx="8"/><text class="t1" x="340" y="133" text-anchor="middle">אישור אנושי לנתונים שחולצו</text><text class="t2" x="340" y="154" text-anchor="middle">צו סרוק מול השדות · HITL</text></g>
+<path d="M490 140 H530 V58 H492" class="arr" marker-end="url(#arrow)"/>
+<text class="legend" x="536" y="103" text-anchor="end">חילוץ מחדש</text>
+<line x1="340" y1="168" x2="340" y2="192" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="type"><rect x="190" y="194" width="300" height="44" rx="8"/><text class="t1" x="340" y="221" text-anchor="middle">מה סוג המסמך?</text></g>
+<path d="M340 238 V262 H115 V288" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 262 H265 V288" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 262 H415 V288" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 262 H565 V288" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="order"><rect x="50" y="290" width="130" height="56" rx="8"/><text class="t1" x="115" y="311" text-anchor="middle">צו עיקול</text><text class="t2" x="115" y="332" text-anchor="middle">ממשיכים</text></g>
+<g class="node gray" data-id="cancel"><rect x="200" y="290" width="130" height="56" rx="8"/><text class="t1" x="265" y="311" text-anchor="middle">ביטול עיקול</text><text class="t2" x="265" y="332" text-anchor="middle">מפסיקים ניכוי</text></g>
+<g class="node gray" data-id="note"><rect x="350" y="290" width="130" height="56" rx="8"/><text class="t1" x="415" y="311" text-anchor="middle">פתק / הודעה</text><text class="t2" x="415" y="332" text-anchor="middle">תיעוד בלבד</text></g>
+<g class="node gray" data-id="summary"><rect x="500" y="290" width="130" height="56" rx="8"/><text class="t1" x="565" y="311" text-anchor="middle">רשימת ריכוז</text><text class="t2" x="565" y="332" text-anchor="middle">ממתין לצו חתום</text></g>
+
+<path d="M115 346 V370 H340 V392" class="arr" marker-end="url(#arrow)"/>
+<g class="node purple" data-id="dup"><rect x="210" y="394" width="260" height="56" rx="8"/><text class="t1" x="340" y="415" text-anchor="middle">מספר התיק כבר קיים?</text><text class="t2" x="340" y="436" text-anchor="middle">בדיקת כפילות</text></g>
+<line x1="470" y1="422" x2="508" y2="422" class="arr" marker-end="url(#arrow)"/>
+<g class="node gray" data-id="dupyes"><rect x="510" y="394" width="130" height="56" rx="8"/><text class="t1" x="575" y="415" text-anchor="middle">כן – כפילות</text><text class="t2" x="575" y="436" text-anchor="middle">מטפלים פעם אחת</text></g>
+<line x1="340" y1="450" x2="340" y2="474" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="find"><rect x="210" y="476" width="260" height="56" rx="8"/><text class="t1" x="340" y="497" text-anchor="middle">איתור עובד לפי ת.ז</text><text class="t2" x="340" y="518" text-anchor="middle">נרמול ל-9 ספרות</text></g>
+<path d="M340 532 V556 H115 V570" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 556 H265 V570" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 556 H415 V570" class="arr" marker-end="url(#arrow)"/>
+<path d="M340 556 H565 V570" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="ok"><rect x="50" y="572" width="130" height="56" rx="8"/><text class="t1" x="115" y="593" text-anchor="middle">תקין</text><text class="t2" x="115" y="614" text-anchor="middle">ממשיכים לחישוב</text></g>
+<g class="node gray" data-id="notfound"><rect x="200" y="572" width="130" height="56" rx="8"/><text class="t1" x="265" y="593" text-anchor="middle">לא נמצא / עזב</text><text class="t2" x="265" y="614" text-anchor="middle">עונים: אינו מועסק</text></g>
+<g class="node coral" data-id="alimony"><rect x="350" y="572" width="130" height="56" rx="8"/><text class="t1" x="415" y="593" text-anchor="middle">תיק מזונות</text><text class="t2" x="415" y="614" text-anchor="middle">מעבירים לרונית</text></g>
+<g class="node coral" data-id="exception"><rect x="500" y="572" width="130" height="56" rx="8"/><text class="t1" x="565" y="593" text-anchor="middle">חריג</text><text class="t2" x="565" y="614" text-anchor="middle">ת.ז/סכום לא ברור</text></g>
+
+<line x1="115" y1="628" x2="115" y2="674" class="arr" marker-end="url(#arrow)"/>
+<g class="node purple" data-id="calc"><rect x="40" y="676" width="150" height="56" rx="8"/><text class="t1" x="115" y="697" text-anchor="middle">חישוב ניכוי</text><text class="t2" x="115" y="718" text-anchor="middle">נטו−מוגן, עד החוב</text></g>
+
+<line x1="115" y1="732" x2="115" y2="778" class="arr" marker-end="url(#arrow)"/>
+<line x1="265" y1="628" x2="265" y2="778" class="arr" marker-end="url(#arrow)"/>
+<line x1="415" y1="628" x2="415" y2="778" class="arr" marker-end="url(#arrow)"/>
+<line x1="565" y1="628" x2="565" y2="778" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="mail"><rect x="60" y="780" width="260" height="56" rx="8"/><text class="t1" x="190" y="801" text-anchor="middle">טיוטת מייל ללשכה</text><text class="t2" x="190" y="822" text-anchor="middle">+ עדכון עיקולים_פעילים</text></g>
+<g class="node coral" data-id="report"><rect x="360" y="780" width="260" height="56" rx="8"/><text class="t1" x="490" y="801" text-anchor="middle">דוח חריגים לרונית</text><text class="t2" x="490" y="822" text-anchor="middle">ממוין לפי מועד תשובה</text></g>
+
+<path d="M190 836 V852 H300 V868" class="arr" marker-end="url(#arrow)"/>
+<path d="M490 836 V852 H380 V868" class="arr" marker-end="url(#arrow)"/>
+<g class="node coral" data-id="approve"><rect x="190" y="870" width="300" height="56" rx="8"/><text class="t1" x="340" y="891" text-anchor="middle">אישור רונית</text><text class="t2" x="340" y="912" text-anchor="middle">רק אחרי אישור – שליחה</text></g>
+<line x1="340" y1="926" x2="340" y2="950" class="arr" marker-end="url(#arrow)"/>
+
+<g class="node purple" data-id="payroll"><rect x="190" y="952" width="300" height="56" rx="8"/><text class="t1" x="340" y="973" text-anchor="middle">עדכון מערכת השכר</text><text class="t2" x="340" y="994" text-anchor="middle">עובדים.csv · עמודה ניכוי_עיקול_חודשי</text></g>
+
+<text class="legend" x="340" y="1040" text-anchor="middle">סגול = זרימה אוטומטית · כתום = בדיקה אנושית · אפור = בלי ניכוי חדש · מקווקו = תהליך מקביל</text>
+</svg>
+</div>
+<aside id="panel" aria-live="polite">
+  <h2>בחרו שלב</h2>
+  <p class="hint">לחצו על קופסה בתרשים (או Tab ואז Enter). הפירוט של השלב יופיע כאן.</p>
+</aside>
+</main>
+
+<script>
+const TAGS = {
+  purple: ['זרימה אוטומטית', '#EEEDFE', '#3C3489'],
+  coral:  ['בדיקה אנושית', '#FAECE7', '#712B13'],
+  gray:   ['בלי ניכוי חדש', '#F1EFE8', '#444441'],
+  parallel: ['תהליך מקביל (שנתי)', '#EEEDFE', '#3C3489']
+};
+const IO = {
+  step0:     ['<code>חומרים של הפקידות/קישורים.txt</code>, אתרי המקור (gov.il, מלם), <code>נוהל עיקולי שכר (עודכן 03-2024).pdf</code>', 'טבלת סכומים מוגנים (JSON/CSV עם תאריך תוקף), <code>נוהל עיקולי שכר (עודכן MM-YYYY)</code>'],
+  intake:    ['<code>דואר נכנס - נובמבר 2026/*</code> (PDF, תמונות, TXT)', 'רשומת שדות שחולצו (זמנית, ממתינה לאישור)'],
+  hitl:      ['הצו הסרוק המקורי + רשומת השדות שחולצו', 'רשומה מאושרת + יומן אישור (מי, מתי, מה תוקן). שדה לא ברור → דוח החריגים'],
+  type:      ['רשומה מאושרת', '—'],
+  order:     ['רשומה מאושרת', '—'],
+  cancel:    ['רשומה מאושרת, <code>עיקולים_פעילים.csv</code>', '<code>עיקולים_פעילים.csv</code> (סטטוס: לא פעיל)'],
+  note:      ['רשומה מאושרת', 'יומן תיעוד'],
+  summary:   ['<code>ריכוז צווים 24-11-2026.csv</code>', 'דוח החריגים (צווים ממתינים). לא כותב לריכוז'],
+  dup:       ['<code>עיקולים_פעילים.csv</code> + מסמכים שנקלטו באותה ריצה', '—'],
+  dupyes:    ['<code>עיקולים_פעילים.csv</code>', 'סימון "דחוף" בדוח החריגים'],
+  find:      ['<code>עובדים.csv</code> (תעודת_זהות, שם_מלא, סיום_עבודה)', '—'],
+  ok:        ['<code>עובדים.csv</code>', '—'],
+  notfound:  ['<code>עובדים.csv</code> (סיום_עבודה)', 'טיוטת תשובה "אינו מועסק"'],
+  alimony:   ['רשומה מאושרת', 'דוח החריגים'],
+  exception: ['רשומה מאושרת, <code>עובדים.csv</code>', 'דוח החריגים'],
+  calc:      ['<code>עובדים.csv</code> (שכר_נטו, מצב_משפחתי, מספר_ילדים, סוג_שכר), טבלת הסכומים המוגנים, <code>עיקולים_פעילים.csv</code> (ניכויים קיימים)', 'תוצאת חישוב (בזיכרון). לא כותב לקבצים'],
+  mail:      ['תוצאת החישוב, רשומה מאושרת', 'טיוטת מייל ללשכה, <code>עיקולים_פעילים.csv</code> (שורה חדשה, ניכוי_בחודש_האחרון, יתרת_חוב)'],
+  report:    ['כל החריגים, מזונות, צווים ממתינים, יתרות 0', 'דוח חריגים לרונית'],
+  approve:   ['טיוטות המיילים + דוח החריגים', 'אישור (יומן) → שליחת המיילים'],
+  payroll:   ['תוצאת החישוב המאושרת, <code>עיקולים_פעילים.csv</code> (תיקים פעילים)', '<code>עובדים.csv</code>, עמודה חדשה <code>ניכוי_עיקול_חודשי</code>']
+};
+const D = {
+  step0: ['עדכון טבלת הסכומים המוגנים (תהליך מקביל)', [
+    '<b>זה לא שלב בתרשים הזרימה.</b> זה תהליך נפרד. הוא רץ במקביל לטיפול בדואר, פעם בשנה (ינואר).',
+    'התהליך הראשי רק <b>קורא</b> את הטבלה האחרונה שאושרה, בשלב "חישוב ניכוי" (החץ המקווקו).',
+    'הסוכן קורא את המקורות שב-<code>קישורים.txt</code>. סדר עדיפות: gov.il (פסיקה 225), חוק הגנת השכר, מלם. כתבת וואלה אינה מקור לסכומים.',
+    'לכל ערך בטבלה הסוכן מציין מקור.',
+    'הטבלה נשמרת כקובץ נתונים (JSON/CSV) עם תאריך תוקף. לא בקוד.',
+    'המיפוי חייב להיות גמיש. בטבלה של 2026 הקטגוריות יכולות להשתנות.',
+    'הפלט: מסמך <code>נוהל עיקולי שכר (עודכן MM-YYYY)</code>. סעיפים 1–8 לא משתנים, רק הטבלה.',
+    'הטבלה נכנסת לשימוש רק אחרי אישור אנושי. מריצים כל ינואר (הנוהל: "את הטבלה מעדכנים כל ינואר").',
+    '<b>בדיקה אוטומטית בכל ריצה:</b> אם שנת התוקף של הטבלה אינה השנה הנוכחית, המערכת מתריעה ולא מחשבת ניכויים עד שהטבלה מתעדכנת ומאושרת. כך העדכון לא תלוי בזיכרון של מישהו בינואר.',
+    'ב-REVIEW.md השלב הזה נקרא גם "שלב 4". זה אותו שלב.'
+  ]],
+  intake: ['קליטת מסמך וחילוץ שדות', [
+    'שדות לחילוץ: סוג_מסמך, מספר_תיק, שם, ת.ז, זוכה, סוג_תיק, יתרת_חוב, תאריך_מסמך, תאריך_קבלה, מועד_תשובה, חיוב_חודשי (מזונות).',
+    '<code>מספר_עובד</code> לא מופיע בצו. הוא נקבע רק אחרי ההתאמה.',
+    'קבצים: PDF עם טקסט, PDF סרוק, PNG/JPG, TXT. לתמונות: OCR או מודל Vision.',
+    'PDF עם כמה צווים מפצלים לצו לכל עמוד (scan_20261127: קרן לוי + רחל וקנין).',
+    'משווים בין שכבת הטקסט לתמונה. נדב אשכנזי: בטקסט 42,000, בתמונה 4,200.',
+    'תאריך קבלה לוקחים מחותמת "התקבל" אם יש (הילה ברק: 26.11).',
+    'PDF מוצפן (scan_20261120) או ריק (scan_20261124) עובר לחריג.',
+    '<b>בסוף השלב:</b> הנתונים עוברים לאישור אנושי. הם לא ממשיכים לפני האישור.'
+  ]],
+  hitl: ['אישור אנושי לנתונים שחולצו (HITL)', [
+    'אדם משווה את הצו הסרוק לשדות שחולצו. <b>רק רשומה מאושרת ממשיכה בתהליך.</b>',
+    'מסך: התמונה של הצו בצד אחד, השדות שחולצו בצד השני.',
+    'שדות חשודים מסומנים ובודקים אותם קודם: הטקסט שונה מהתמונה, הספרות שונות מהמילים, ביטחון OCR נמוך.',
+    '<b>חובה לבדוק</b> (טעות כאן גורמת לניכוי או לתשובה שגויים):<table><tr><th>שדה</th><th>למה</th></tr>' +
+    '<tr><td>שם + ת.ז</td><td>ההתאמה היא לפי ת.ז. ספרה אחת שגויה = "לא נמצא" (תומר גבאי)</td></tr>' +
+    '<tr><td>יתרת חוב</td><td>הניכוי לא יותר מהחוב (נדב אשכנזי: 4,200 / 42,000)</td></tr>' +
+    '<tr><td>סכום בספרות מול סכום במילים</td><td>עידו שחר: 1,980 / 1,890</td></tr>' +
+    '<tr><td>מספר תיק</td><td>מפתח לבדיקת כפילות ולתשובה (אבי שמואלי)</td></tr>' +
+    '<tr><td>סוג מסמך</td><td>רק צו חתום מתחיל ניכוי</td></tr>' +
+    '<tr><td>סוג תיק (מזונות?)</td><td>מזונות עובר לרונית (רון אזולאי)</td></tr>' +
+    '<tr><td>מועד תשובה</td><td>קובע עדיפות ודחיפות (מיכל אהרוני, 03.12)</td></tr></table>',
+    '<b>כדאי לבדוק</b>:<table><tr><th>שדה</th><th>למה</th></tr>' +
+    '<tr><td>תאריך קבלה (חותמת "התקבל")</td><td>סדר עדיפות בין עיקולים (הילה ברק: 26.11)</td></tr>' +
+    '<tr><td>זוכה</td><td>נכנס למייל ללשכה</td></tr>' +
+    '<tr><td>חיוב חודשי (מזונות)</td><td>רון אזולאי: 3,000 + 24,000 פיגורים</td></tr>' +
+    '<tr><td>הצו מופנה לחברה שלנו</td><td>צו למעסיק אחר דורש תשובה אחרת</td></tr>' +
+    '<tr><td>חתימה / חותמת</td><td>צו לא חתום אינו צו</td></tr>' +
+    '<tr><td>פיצול PDF נכון</td><td>קובץ אחד, שני צווים (קרן לוי + רחל וקנין)</td></tr>' +
+    '<tr><td>שדה מוסתר / לא קריא</td><td>מסמנים "לא ברור", לא מנחשים (הילה ברק)</td></tr></table>',
+    'לכל שדה אחת מ-3 תוצאות: ✅ נכון / ✏️ תוקן / ❓ לא ברור. ❓ עובר לדוח החריגים.',
+    '<b>שני סוגי תיקון:</b><table><tr><th>מקרה</th><th>דוגמה</th><th>מה עושים</th></tr>' +
+    '<tr><td>שדה אחד שגוי</td><td>החוב חולץ 42,000 במקום 4,200</td><td>האדם מתקן במקום (✏️). הרשומה <b>ממשיכה</b></td></tr>' +
+    '<tr class="x"><td>החילוץ נכשל כולו</td><td>PDF לא פוצל נכון (רשומה אחת במקום 2 צווים), עמוד שגוי, OCR לא קריא</td><td>חוזרים לחילוץ (החץ "חילוץ מחדש"), ואז אישור שוב</td></tr></table>',
+    'שומרים ביומן מי אישר, מתי ומה תוקן. צריך את זה לביקורת אם נעשה ניכוי שגוי.'
+  ]],
+  type: ['סיווג סוג המסמך', [
+    'לא כל קובץ הוא צו. ממיינים לפני כל פעולה.',
+    'צו עיקול: ממשיכים בתהליך המלא.',
+    'ביטול עיקול: מפסיקים ניכוי.',
+    'פתק פנימי או הודעה כללית: מתעדים בלבד.',
+    'רשימת ריכוז מהלשכה: לא מנכים.'
+  ]],
+  order: ['צו עיקול', [
+    'צו חתום לעובד אחד. רק מסמך כזה מתחיל ניכוי.',
+    'ממשיכים לבדיקת כפילות.'
+  ]],
+  cancel: ['הודעת ביטול עיקול', [
+    'מסמנים את התיק בעיקולים_פעילים כלא פעיל.',
+    'מפסיקים את הניכוי מהמועד שקיבלנו את ההודעה.',
+    'בנובמבר: גלית רוזן, תיק 204417-03-26. מפסיקים ניכוי של 1,450.',
+    'זה שלב שלא היה בלוגיקה המקורית.'
+  ]],
+  note: ['פתק פנימי / הודעה כללית', [
+    'פתק (IMG_8671): דוד פרץ אומר שסגר את החוב. ממשיכים לנכות 2,100 עד שמגיעה הודעת ביטול מהלשכה (נוהל סעיף 6).',
+    'הודעה כללית (scan_20261125): שעות קבלת קהל. לא דורשת פעולה.',
+    'מתעדים את המסמך ביומן. לא משנים ניכויים.'
+  ]],
+  summary: ['רשימת ריכוז מהלשכה', [
+    'רשימה מרוכזת היא <b>לא צו</b> (נוהל סעיף 5). לא מנכים לפיה ולא כותבים אליה.',
+    'משתמשים בה רק לדיווח: אילו תיקים ממתינים לצו חתום.',
+    'בנובמבר: ליאת מזרחי, מאיה סויסה, יעל שגיא ממתינות לצו. איתי בלום כבר פעיל.',
+    'הקובץ בקידוד Windows-1255 ומופרד ב-<code>;</code>. בת.ז חסר 0 מוביל.'
+  ]],
+  dup: ['בדיקת כפילות', [
+    'משווים מספר תיק מנורמל (בלי רווחים) מול עיקולים_פעילים ומול המסמכים שכבר נקלטו באותה ריצה.',
+    'לא משווים מול רשימת הריכוז. צו חתום על תיק שמופיע בריכוז צריך טיפול.',
+    'נוהל סעיף 7: אותו מספר תיק מטפלים בו פעם אחת.'
+  ]],
+  dupyes: ['כפילות', [
+    'לא יוצרים שורה חדשה ולא מכינים תשובה שנייה.',
+    'בנובמבר: אבי שמואלי, תיק 501234-06-25, הגיע ב-02.11 וב-16.11 ("משלוח חוזר").',
+    'המשלוח החוזר אומר שהלשכה לא קיבלה תשובה, ומועד התשובה (02.12) כבר עבר. מסמנים כדחוף.'
+  ]],
+  find: ['איתור העובד לפי ת.ז', [
+    'מחפשים לפי ת.ז בלבד (נוהל סעיף 2). משלימים ל-9 ספרות עם אפסים מובילים.',
+    'השם רק לאימות. "שירה כהן טל" ו"שירה כהן-טל" הן אותה עובדת לפי ת.ז.',
+    'ניתוב: תקין / לא נמצא או עזב / תיק מזונות / חריג.'
+  ]],
+  ok: ['עובד פעיל ונתונים תקינים', [
+    'העובד נמצא, אין תאריך סיום עבודה, והשדות הדרושים לחישוב מלאים.',
+    'ממשיכים לחישוב הניכוי.'
+  ]],
+  notfound: ['לא נמצא / עזב', [
+    'לא מוסיפים לעיקולים_פעילים.',
+    'עונים ללשכה: "אינו מועסק". אם עזב, מוסיפים מאיזה תאריך.',
+    'אלון פרידמן: לא קיים ברשימת העובדים.',
+    'שירה כהן-טל: סיימה לעבוד ב-31.08.2026.',
+    'זה היעד שהיה חסר בסעיף 2.2 ("???").'
+  ]],
+  alimony: ['תיק מזונות', [
+    'נוהל סעיף 4: לא מחשבים לבד. מעבירים לרונית.',
+    'בנובמבר: רון אזולאי, תיק 073355-10-24. חיוב שוטף 3,000 + חוב עבר 24,000.',
+    'לא מכינים מייל עד שרונית מחליטה.',
+    '<b>איך יודעים שזה מזונות?</b> רק לפי "סוג תיק" בצו. ב-<code>עובדים.csv</code> אין שדה מזונות. לכן סוג התיק הוא שדה חובה באישור האנושי.',
+    '<b>פער:</b> עובד ש<b>כבר משלם</b> מזונות מצו קודם לא מזוהה. ב-<code>עיקולים_פעילים.csv</code> אין עמודת סוג תיק. זה משפיע על ניכויים קיימים ועל סדר העדיפות (שאלות פתוחות 12–13).'
+  ]],
+  exception: ['חריג לבדיקה ידנית', [
+    'תומר גבאי: ת.ז בצו 014217504, ברשימה 014215704. לפי הנוהל: לא נמצא. צריך בדיקה.',
+    'נדב אשכנזי: חוב 4,200 או 42,000?',
+    'עידו שחר: בספרות 1,980, במילים 1,890.',
+    'הילה ברק: חותמת מכסה את סכום החוב.',
+    'יעל שגיא: מצב משפחתי ריק. ליאת מזרחי: נטו 128,000 (כנראה טעות הקלדה).',
+    'PDF מוצפן או ריק.',
+    'המערכת לא מחליטה לבד. הכול נכנס לדוח החריגים.'
+  ]],
+  calc: ['חישוב הניכוי', [
+    '<pre>מוגן = הסכום בטבלה לפי מצב משפחתי ומספר ילדים\nפנוי = נטו − מוגן − ניכויים קיימים, ולא פחות מאפס\nניכוי = הקטן מבין: פנוי, יתרת חוב\nנטו לתשלום = נטו − כל הניכויים\nיתרת חוב חדשה = יתרת חוב − ניכוי</pre>',
+    'מיפוי: נשוי/נשואה = בני זוג. רווק/גרוש/גרושה עם 0 ילדים = יחיד. הורה יחיד = לפי מספר הילדים.',
+    'הנחה: גרוש/ה <b>עם</b> ילדים לא מופיע בטבלה. מסווגים כהורה יחיד, מתעדים ב-README ושואלים את רונית.',
+    'לעובד עם כמה עיקולים: הסכום המוגן נספר פעם אחת. סדר עדיפות לפי תאריך קבלה.',
+    'דוגמה, עומר נחום: 10,500 − 2,463 = 8,037 פנוי. החוב 1,150, ולכן הניכוי 1,150.',
+    'נטו נמוך מהסכום המוגן (נועה חדד: 3,900 < 5,018) נותן ניכוי 0. עונים "מועסקת, ניכוי 0".',
+    '<b>עובד יומי</b> (<code>סוג_שכר</code> = יומי: סאמר חורי, אמיר נסים):<table><tr><th>נושא</th><th>טיפול</th></tr>' +
+    '<tr><td>ניתוב</td><td>תקין, לא חריג. מסומן "יומי"</td></tr>' +
+    '<tr><td>נוסחה</td><td>אותה נוסחה, לפי <code>שכר_נטו_חודש_אחרון</code>. הסכום המוגן חודשי, ולכן אין צורך בסכום מוגן יומי</td></tr>' +
+    '<tr><td>דוגמה</td><td>סאמר חורי: 6,300 − 2,463 = 3,837</td></tr>' +
+    '<tr class="x"><td>פער: <code>ימי_עבודה_בחודש</code></td><td>לא נכנס לחישוב. רק מראה שהשכר משתנה</td></tr>' +
+    '<tr class="x"><td>פער: חודש חלש</td><td>נטו מתחת לסכום המוגן → ניכוי 0. מציגים הערה, לא מסתירים</td></tr>' +
+    '<tr class="x"><td>פער: חישוב חודשי</td><td>ב-POC מחשבים פעם אחת. חישוב כל חודש מחוץ ל-POC (שאלה פתוחה 11)</td></tr></table>',
+    '<b>יתרה הגיעה ל-0 מהניכויים שלנו:</b> עוצרים את הניכוי (סעיף 3: לא יותר מיתרת החוב), אבל <b>לא סוגרים</b>. הסטטוס: "נוכה במלואו – ממתין לאישור הלשכה". התיק נכנס לדוח החריגים. סוגרים רק כשמגיעה הודעת ביטול.',
+    '<b>עובד טוען שסגר את החוב:</b> ממשיכים לנכות עד הודעת ביטול (סעיף 6). זה מקרה שונה מיתרה שהגיעה ל-0.',
+    '<table><tr><th>מצב</th><th>ניכוי</th><th>סטטוס</th></tr><tr><td>יתרה &gt; 0</td><td>לפי הנוסחה</td><td>פעיל</td></tr><tr><td>עובד טוען שסגר</td><td>ממשיכים (סעיף 6)</td><td>פעיל + הערה</td></tr><tr class="x"><td>יתרה = 0 מהניכויים שלנו</td><td>עוצרים (סעיף 3)</td><td>ממתין לאישור הלשכה</td></tr><tr><td>הגיעה הודעת ביטול</td><td>עוצרים</td><td>סגור</td></tr></table>',
+    'לא משנים את <code>שכר_נטו_חודש_אחרון</code> בטבלת העובדים.',
+    '<b>תוצאות צפויות לדואר של נובמבר</b> (להשוואה מול פלט האפליקציה):<table><tr><th>עובד</th><th>תיק</th><th>חישוב</th><th>ניכוי</th></tr>' +
+    '<tr><td>מיכל אהרוני</td><td>612077-02-26</td><td>11,400 − 4,876</td><td>6,524</td></tr>' +
+    '<tr><td>נועה חדד</td><td>447102-08-26</td><td>3,900 &lt; 5,018</td><td>0</td></tr>' +
+    '<tr><td>אבי שמואלי</td><td>501234-06-25</td><td>9,200 − 2,463</td><td>6,737</td></tr>' +
+    '<tr><td>יוסי בן דוד</td><td>290316-04-26</td><td>2,900 − 2,463</td><td>437</td></tr>' +
+    '<tr><td>סאמר חורי</td><td>266904-10-26</td><td>6,300 − 2,463 (יומי)</td><td>3,837</td></tr>' +
+    '<tr><td>עומר נחום</td><td>845113-11-26</td><td>8,037 פנוי, חוב 1,150</td><td>1,150</td></tr>' +
+    '<tr><td>קרן לוי</td><td>771035-11-26</td><td>8,100 − 2,463</td><td>5,637</td></tr>' +
+    '<tr><td>רחל וקנין</td><td>771036-11-26</td><td>5,600 − 4,033</td><td>1,567</td></tr>' +
+    '<tr><td>שני דהן</td><td>790412-11-26</td><td>8,900 − 4,285</td><td>4,615</td></tr>' +
+    '<tr class="x"><td>נדב אשכנזי</td><td>733190-11-26</td><td>5,937 פנוי, חוב 4,200/42,000</td><td>חריג</td></tr>' +
+    '<tr class="x"><td>עידו שחר</td><td>655902-10-26</td><td>4,837 פנוי, חוב 1,980/1,890</td><td>חריג</td></tr>' +
+    '<tr class="x"><td>הילה ברק</td><td>804417-11-26</td><td>9,600 − 4,285 = 5,315, חוב מוסתר</td><td>חריג</td></tr>' +
+    '<tr class="x"><td>תומר גבאי</td><td>702581-09-26</td><td>ת.ז לא תואמת (אם הוא: 4,106)</td><td>חריג</td></tr>' +
+    '<tr><td>דוד פרץ</td><td>118830-09-25</td><td>פעיל, פתק בלבד</td><td>2,100</td></tr>' +
+    '<tr><td>גלית רוזן</td><td>204417-03-26</td><td>ביטול</td><td>0 (היה 1,450)</td></tr></table>'
+  ]],
+  mail: ['טיוטת מייל ללשכה + עדכון טבלה', [
+    'לכל צו: מספר תיק, שם + ת.ז, <b>שם הזוכה</b>, מועסק כן/לא (ואם עזב, ממתי), סכום חודשי שיועבר, חודש התחלה. הזוכה לא נדרש בצו, אבל עוזר ללשכה לזהות את התיק.',
+    '<b>שולחים עד המועד שבצו</b> (נוהל סעיף 8). ממיינים לפי המועד.',
+    'אישור רונית חייב להגיע <b>לפני המועד</b>, אחרת התשובה מאחרת. לכן הטיוטה מוכנה כמה ימים לפני המועד, ומסומנת "דחוף" כשהמועד קרוב.',
+    'מסמנים איחור (אבי שמואלי, 02.12) ודחוף להיום (מיכל אהרוני, 03.12).',
+    'מעדכנים בעיקולים_פעילים: שורה חדשה, <code>ניכוי_בחודש_האחרון</code>, <code>יתרת_חוב</code>.',
+    'זו טיוטה בלבד. שום דבר לא נשלח לפני אישור.'
+  ]],
+  report: ['דוח חריגים לרונית', [
+    'כל מה שהמערכת לא החליטה עליו: מזונות, חריגים, קבצים שלא נקראו, צווים ממתינים מהריכוז, ותיקים שהיתרה שלהם הגיעה ל-0 וממתינים לאישור הלשכה.',
+    'לכל שורה: מה הבעיה, באיזה קובץ, ומה השאלה הפתוחה.',
+    'ממוין לפי מועד התשובה ללשכה.',
+    '<b>שאלות פתוחות לרונית</b> (מותר לשלוח לפי המשימה):<ol>' +
+    '<li>מה הסיסמה ל-<code>scan_20261120_1458.pdf</code>?</li>' +
+    '<li><code>scan_20261124_1602.pdf</code> ריק. יש מקור?</li>' +
+    '<li>מה סכום החוב של הילה ברק (מוסתר בחותמת)?</li>' +
+    '<li>נדב אשכנזי: 4,200 או 42,000? עידו שחר: 1,980 או 1,890?</li>' +
+    '<li>תומר גבאי: הת.ז בצו שונה ב-2 ספרות. לפנות ללשכה?</li>' +
+    '<li>ליאת מזרחי: הנטו 128,000 נכון?</li>' +
+    '<li>יעל שגיא: מה המצב המשפחתי?</li>' +
+    '<li>גרוש/ה עם ילדים: לסווג כהורה יחיד?</li>' +
+    '<li>כשהניכויים שלנו מכסים את כל היתרה שבצו: עוצרים, או ממשיכים עד הודעת ביטול כי ייתכן שנוספו ריבית והוצאות?</li>' +
+    '<li>ב-<code>עיקולים_פעילים.csv</code>: האם <code>יתרת_חוב</code> היא לפני או אחרי <code>ניכוי_בחודש_האחרון</code>? (איתי בלום: יתרה 3,600 וניכוי 3,600, ועדיין מופיע ברשימת הריכוז מ-24.11.)</li>' +
+    '<li>עובד יומי: לחשב לפי הנטו של החודש האחרון, או לפי ממוצע של כמה חודשים?</li>' +
+    '<li>איך יודעים שעובד כבר משלם מזונות מצו קודם? ב-<code>עיקולים_פעילים.csv</code> אין עמודת סוג תיק.</li>' +
+    '<li>לעובד יש גם צו מזונות וגם צו רגיל: מי קודם, והאם הסכום המוגן משתנה?</li></ol>'
+  ]],
+  approve: ['אישור רונית', [
+    'רונית עוברת על טיוטות המיילים ועל דוח החריגים.',
+    'רק אחרי האישור: שולחים ללשכה, וממשיכים לעדכון מערכת השכר.',
+    'כך שגיאת חילוץ לא הופכת לניכוי שגוי בכסף אמיתי.'
+  ]],
+  payroll: ['עדכון מערכת השכר', [
+    'רץ רק אחרי אישור רונית.',
+    'כותב ל-<code>עובדים.csv</code> בעמודה חדשה: <code>ניכוי_עיקול_חודשי</code>.',
+    'הערך: סכום כל הניכויים הפעילים של העובד בחודש הנוכחי. לעובד עם כמה עיקולים: סכום אחד בשורה של העובד.',
+    'עובד בלי עיקול פעיל: 0. תיק שבוטל (גלית רוזן): מחשבים מחדש בלי התיק.',
+    'לא משנים את <code>שכר_נטו_חודש_אחרון</code>. העמודה החדשה היא הנתון שמערכת השכר מנכה.',
+    'הפירוט לפי תיק נשאר ב-<code>עיקולים_פעילים.csv</code>. העמודה ב-<code>עובדים.csv</code> היא הסיכום לעובד.'
+  ]]
+};
+const panel = document.getElementById('panel');
+const nodes = document.querySelectorAll('.node');
+function show(g) {
+  const [title, items] = D[g.dataset.id];
+  const color = ['parallel','purple','coral','gray'].find(c => g.classList.contains(c));
+  const [tag, bg, fg] = TAGS[color];
+  const [reads, writes] = IO[g.dataset.id];
+  nodes.forEach(n => n.classList.remove('active'));
+  g.classList.add('active');
+  panel.innerHTML = `<h2>${title}</h2><span class="tag" style="background:${bg};color:${fg}">${tag}</span><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul><div class="io"><p><b>📥 קורא:</b> ${reads}</p><p><b>📤 כותב:</b> ${writes}</p></div>`;
+}
+nodes.forEach(g => {
+  g.setAttribute('tabindex', '0');
+  g.setAttribute('role', 'button');
+  g.addEventListener('click', () => show(g));
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(g); } });
+});
+const tabs = document.querySelectorAll('nav button');
+tabs.forEach(b => b.addEventListener('click', () => {
+  tabs.forEach(t => { t.setAttribute('aria-selected', t === b); document.getElementById(t.dataset.page).hidden = t !== b; });
+}));
+</script>
+</body>
+</html>
