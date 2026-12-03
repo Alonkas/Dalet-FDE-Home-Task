@@ -206,33 +206,35 @@ const TAGS = {
   gray:   ['בלי ניכוי חדש', '#F1EFE8', '#444441'],
   parallel: ['תהליך מקביל (שנתי)', '#EEEDFE', '#3C3489']
 };
+// [קורא, כותב, מעביר ל]. "אין קובץ" = הנתונים עוברים בזיכרון לשלב הבא.
+// output/routing.json = פלט ביניים של process עד Phase 6. אחר כך: emails/, exceptions.md, summary.md.
 const IO = {
-  step0:     ['<code>חומרים של הפקידות/קישורים.txt</code>, אתרי המקור (gov.il, מלם), <code>נוהל עיקולי שכר (עודכן 03-2024).pdf</code>', 'טבלת סכומים מוגנים (JSON/CSV עם תאריך תוקף), <code>נוהל עיקולי שכר (עודכן MM-YYYY)</code>'],
-  intake:    ['<code>דואר נכנס - נובמבר 2026/*</code> (PDF, תמונות, TXT)', 'רשומת שדות שחולצו (זמנית, ממתינה לאישור)'],
-  hitl:      ['הצו הסרוק המקורי + רשומת השדות שחולצו', 'רשומה מאושרת + יומן אישור (מי, מתי, מה תוקן). שדה לא ברור → דוח החריגים'],
-  type:      ['רשומה מאושרת', '—'],
-  order:     ['רשומה מאושרת', '—'],
-  cancel:    ['רשומה מאושרת, <code>עיקולים_פעילים.csv</code>', '<code>עיקולים_פעילים.csv</code> (סטטוס: לא פעיל)'],
-  note:      ['רשומה מאושרת', 'יומן תיעוד'],
-  summary:   ['<code>ריכוז צווים 24-11-2026.csv</code>', 'דוח החריגים (צווים ממתינים). לא כותב לריכוז'],
-  dup:       ['<code>עיקולים_פעילים.csv</code> + מסמכים שנקלטו באותה ריצה', '—'],
-  dupyes:    ['<code>עיקולים_פעילים.csv</code>', 'סימון "דחוף" בדוח החריגים'],
-  find:      ['<code>עובדים.csv</code> (תעודת_זהות, שם_מלא, סיום_עבודה)', '—'],
-  ok:        ['<code>עובדים.csv</code>', '—'],
-  notfound:  ['<code>עובדים.csv</code> (סיום_עבודה)', 'טיוטת תשובה "אינו מועסק"'],
-  alimony:   ['רשומה מאושרת', 'דוח החריגים'],
-  exception: ['רשומה מאושרת, <code>עובדים.csv</code>', 'דוח החריגים'],
-  calc:      ['<code>עובדים.csv</code> (שכר_נטו, מצב_משפחתי, מספר_ילדים, סוג_שכר), טבלת הסכומים המוגנים, <code>עיקולים_פעילים.csv</code> (ניכויים קיימים)', 'תוצאת חישוב (בזיכרון). לא כותב לקבצים'],
-  mail:      ['תוצאת החישוב, רשומה מאושרת', 'טיוטת מייל ללשכה, <code>עיקולים_פעילים.csv</code> (שורה חדשה, ניכוי_בחודש_האחרון, יתרת_חוב)'],
-  report:    ['כל החריגים, מזונות, צווים ממתינים, יתרות 0', 'דוח חריגים לרונית'],
-  approve:   ['טיוטות המיילים + דוח החריגים', 'אישור (יומן) → שליחת המיילים'],
-  payroll:   ['תוצאת החישוב המאושרת, <code>עיקולים_פעילים.csv</code> (תיקים פעילים)', '<code>עובדים.csv</code>, עמודה חדשה <code>ניכוי_עיקול_חודשי</code>']
+  step0:     ['<code>חומרים של הפקידות/קישורים.txt</code>, אתרי המקור (gov.il, מלם שכר). ב-POC: <code>data/נוהל עיקולי שכר (עודכן 03-2024).pdf</code>', 'מחוץ ל-POC: קובץ טבלה מאושרת (JSON עם תאריך תוקף ומקור). ב-POC: אין קובץ. החישוב קורא את ה-PDF ישירות', 'חישוב ניכוי (החץ המקווקו)'],
+  intake:    ['<code>דואר נכנס - נובמבר 2026/*</code> (PDF, תמונות, TXT)', '<code>output/extracted.json</code> (שדות + יומן קליטה), <code>output/review.csv</code> (כל השורות <code>pending</code>)', 'אישור אנושי'],
+  hitl:      ['<code>output/review.csv</code> + הצו הסרוק (עמודת <code>scan_path</code>)', '<code>output/review.csv</code>: רונית ממלאת <code>status</code> ו-<code>reviewed_by</code>. <code>re_extract</code> → <code>extract --redo</code> מוסיף שורות חדשות לאותו קובץ', '<code>approved</code>/<code>corrected</code> → סוג המסמך. <code>unclear</code>/ריק → דוח החריגים. <code>re_extract</code> → קליטת מסמך'],
+  type:      ['<code>output/review.csv</code> (שורות מאושרות) + <code>output/extracted.json</code>', 'אין קובץ', 'לפי <code>doc_type</code>: צו / ביטול / פתק / ריכוז'],
+  order:     ['אין קובץ. הרשומה המאושרת מגיעה בזיכרון מ"סוג המסמך"', 'אין קובץ', 'בדיקת כפילות'],
+  cancel:    ['<code>data/עיקולים_פעילים.csv</code>', 'היום: <code>output/routing.json</code>. Phase 5: <code>output/עיקולים_פעילים.csv</code> (סטטוס <code>closed</code>)', 'עדכון מערכת השכר (התיק לא נספר בניכוי). תיק לא מוכר → דוח החריגים'],
+  note:      ['אין קובץ. הרשומה המאושרת מגיעה בזיכרון', 'היום: <code>output/routing.json</code>. Phase 6: <code>output/summary.md</code>', 'סוף הזרימה. אין ניכוי'],
+  summary:   ['<code>data/ריכוז צווים 24-11-2026.csv</code>, <code>data/עיקולים_פעילים.csv</code>', 'היום: <code>output/routing.json</code> (<code>summary_pending</code>/<code>summary_known</code>). לא כותב לקובץ הריכוז', 'דוח החריגים (צווים ממתינים לצו חתום)'],
+  dup:       ['<code>data/עיקולים_פעילים.csv</code> + צווים קודמים באותה ריצה (בזיכרון)', 'אין קובץ', 'לא כפילות → איתור עובד. כפילות → "כן – כפילות"'],
+  dupyes:    ['<code>data/עיקולים_פעילים.csv</code>', 'היום: <code>output/routing.json</code> (<code>duplicates</code>)', 'דוח החריגים (סימון "דחוף")'],
+  find:      ['<code>data/עובדים.csv</code> (תעודת_זהות, שם_מלא, סיום_עבודה)', 'אין קובץ', 'תקין / לא נמצא / מזונות / חריג'],
+  ok:        ['אין קובץ. שורת העובד מ-<code>עובדים.csv</code> כבר בזיכרון', 'אין קובץ', 'חישוב ניכוי'],
+  notfound:  ['<code>data/עובדים.csv</code> (סיום_עבודה)', 'היום: <code>output/routing.json</code> (<code>not_employed</code>). Phase 6: <code>output/emails/&lt;case&gt;.md</code> ("אינו מועסק")', 'טיוטת מייל ללשכה'],
+  alimony:   ['אין קובץ. הרשומה המאושרת מגיעה בזיכרון (<code>case_type</code>)', 'היום: <code>output/routing.json</code>. Phase 6: <code>output/exceptions.md</code>', 'דוח חריגים לרונית'],
+  exception: ['אין קובץ. הרשומה ושורת העובד מגיעות בזיכרון', 'היום: <code>output/routing.json</code>. Phase 6: <code>output/exceptions.md</code>', 'דוח חריגים לרונית'],
+  calc:      ['<code>data/עובדים.csv</code> (שכר_נטו, מצב_משפחתי, מספר_ילדים, סוג_שכר), <code>data/נוהל עיקולי שכר (עודכן 03-2024).pdf</code> (טבלה מוגנת), <code>data/עיקולים_פעילים.csv</code> (ניכויים קיימים)', 'אין קובץ. תוצאת החישוב נשארת בזיכרון', 'טיוטת מייל ללשכה'],
+  mail:      ['אין קובץ. תוצאת החישוב והרשומה מגיעות בזיכרון', '<code>output/emails/&lt;case&gt;.md</code>, <code>output/עיקולים_פעילים.csv</code> (שורה חדשה, ניכוי_בחודש_האחרון, יתרת_חוב)', 'אישור רונית'],
+  report:    ['אין קובץ. כל החריגים מגיעים בזיכרון מהשלבים הקודמים', '<code>output/exceptions.md</code>, <code>output/summary.md</code>', 'אישור רונית'],
+  approve:   ['<code>output/emails/*.md</code> + <code>output/exceptions.md</code>', 'אין קובץ ב-POC. רונית שולחת את המיילים ידנית (יומן אישורים מחוץ ל-POC)', 'עדכון מערכת השכר'],
+  payroll:   ['<code>data/עובדים.csv</code>, <code>output/עיקולים_פעילים.csv</code> (תיקים פעילים)', '<code>output/עובדים.csv</code>, עמודה חדשה <code>ניכוי_עיקול_חודשי</code>. המקור ב-<code>data/</code> לא משתנה', 'סוף הזרימה. מערכת השכר מנכה לפי העמודה'],
 };
 const D = {
   step0: ['עדכון טבלת הסכומים המוגנים (תהליך מקביל)', [
     '<b>זה לא שלב בתרשים הזרימה.</b> זה תהליך נפרד. הוא רץ במקביל לטיפול בדואר, פעם בשנה (ינואר).',
     'התהליך הראשי רק <b>קורא</b> את הטבלה האחרונה שאושרה, בשלב "חישוב ניכוי" (החץ המקווקו).',
-    'הסוכן קורא את המקורות שב-<code>קישורים.txt</code>. סדר עדיפות: gov.il (פסיקה 225), חוק הגנת השכר, מלם. כתבת וואלה אינה מקור לסכומים.',
+    'הסוכן קורא את המקורות שב-<code>קישורים.txt</code>. סדר עדיפות: gov.il (פסיקה 225), חוק הגנת השכר, מלם שכר. כתבת וואלה אינה מקור לסכומים.',
     'לכל ערך בטבלה הסוכן מציין מקור.',
     '<b>✦ למה Claude:</b> המקורות הם דפי אינטרנט ו-PDF, וכל מקור כתוב אחרת. מבנה הטבלה והקטגוריות יכולים להשתנות משנה לשנה. סקריפט שמחפש ערך במיקום קבוע נשבר בשינוי הראשון.',
     '<b>✦ איך זה עובד:</b><ol><li>הסוכן (Claude עם כלי קריאת דפים) קורא כל מקור לפי סדר העדיפות.</li><li>Claude מחזיר JSON לפי סכמה: קטגוריה, סכום, תאריך תוקף ומקור.</li><li>קוד Python משווה בין המקורות. אם יש אי-התאמה, הוא מסמן אותה.</li><li>אדם מאשר את הטבלה. רק אחרי האישור היא נכנסת לשימוש.</li></ol>',
@@ -439,10 +441,10 @@ function show(g) {
   const [title, items] = D[g.dataset.id];
   const color = ['parallel','purple','coral','gray'].find(c => g.classList.contains(c));
   const [tag, bg, fg] = TAGS[color];
-  const [reads, writes] = IO[g.dataset.id];
+  const [reads, writes, next] = IO[g.dataset.id];
   nodes.forEach(n => n.classList.remove('active'));
   g.classList.add('active');
-  panel.innerHTML = `<h2>${title}</h2><span class="tag" style="background:${bg};color:${fg}">${tag}</span><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul><div class="io"><p><b>📥 קורא:</b> ${reads}</p><p><b>📤 כותב:</b> ${writes}</p></div>`;
+  panel.innerHTML = `<h2>${title}</h2><span class="tag" style="background:${bg};color:${fg}">${tag}</span><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul><div class="io"><p><b>📥 קורא:</b> ${reads}</p><p><b>📤 כותב:</b> ${writes}</p><p><b>➡️ מעביר ל:</b> ${next}</p></div>`;
 }
 nodes.forEach(g => {
   g.setAttribute('tabindex', '0');
