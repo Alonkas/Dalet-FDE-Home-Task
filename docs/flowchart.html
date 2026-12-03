@@ -39,6 +39,7 @@
   .t1 { font-size: 14px; font-weight: 600; } .t2 { font-size: 12px; }
   .arr { stroke: var(--line); stroke-width: 1.2; fill: none; }
   .legend { font-size: 12px; fill: var(--muted); }
+  .ai circle { fill: #D97757; } .ai text { fill: #fff; font-size: 11px; }
   .parallel rect, .arr.dashed { stroke-dasharray: 5 4; }
   .io { margin-top: 14px; padding: 10px 12px; background: var(--g50); border-radius: 8px; font-size: 14px; }
   .io p { margin: 0 0 4px; }
@@ -64,10 +65,10 @@
   <p>הלוגיקה המתוקנת לפי REVIEW.md. לחצו על שלב כדי לראות את הפירוט שלו.</p>
 </header>
 <nav role="tablist">
-  <button role="tab" aria-selected="true" data-page="pageFlow">תרשים זרימה</button>
-  <button role="tab" aria-selected="false" data-page="pageMetrics">הבעיה ואיך מודדים</button>
+  <button role="tab" aria-selected="true" data-page="pageMetrics">הבעיה ואיך מודדים</button>
+  <button role="tab" aria-selected="false" data-page="pageFlow">תרשים זרימה</button>
 </nav>
-<section id="pageMetrics" hidden>
+<section id="pageMetrics">
   <div class="card">
     <h2>מה הבעיה</h2>
     <ul>
@@ -78,6 +79,24 @@
       <li>יש מקרים שאסור להחליט בהם לבד: מזונות, ת.ז חשודה, סכום לא קריא. הם צריכים להגיע לרונית.</li>
       <li>הפתרון חייב לעבוד כל חודש, לא רק על דואר נובמבר 2026.</li>
     </ul>
+  </div>
+  <div class="card">
+    <h2>אילו הנחות הנחנו</h2>
+    <p>הנוהל והנתונים לא עונים על כל שאלה. אלה ההחלטות שקיבלנו בלי אישור. כל אחת צריכה אישור של רונית (PRD.md סעיף 12).</p>
+    <table>
+      <tr><th>#</th><th>הנחה</th><th>למה זה חשוב</th></tr>
+      <tr><td>A1</td><td>גרוש/ה עם ילדים מסווג כהורה יחיד</td><td>קובע את הסכום המוגן</td></tr>
+      <tr><td>A2</td><td>יתרה 0 מהניכויים שלנו: עוצרים ומחכים לאישור הלשכה</td><td>לא סוגרים תיק לבד</td></tr>
+      <tr><td>A3</td><td>הנטו בקובץ העובדים הוא הנטו לחישוב בחודש הבא</td><td>בסיס כל חישוב הניכוי</td></tr>
+      <tr><td>A4</td><td>תאריך קבלה: מחותמת "התקבל" אם יש, אחרת תאריך המסמך</td><td>קובע מועד תשובה</td></tr>
+      <tr><td>A5</td><td>"דחוף" = פחות מ-3 ימי עבודה למועד</td><td>סדר הטיפול בדוח</td></tr>
+      <tr><td>A6</td><td><code>יתרת_חוב</code> היא היתרה <b>לפני</b> הניכוי של החודש האחרון</td><td>בלי זה אפשר לנכות יותר מהחוב</td></tr>
+      <tr class="x"><td>A7</td><td>מחשבים לפי הטבלה המוגנת של 03-2024, וכל פלט מסומן בהתאם</td><td>טבלה ישנה עלולה לגרום לניכוי-יתר</td></tr>
+      <tr><td>A8</td><td>לא משנים את קבצי המקור. כל הפלטים ב-<code>output/</code></td><td>אפשר לחזור אחורה בכל רגע</td></tr>
+      <tr><td>A9</td><td>צו תקף רק אם הוא ממוען למעסיק ויש עליו חתימה או חותמת של הלשכה</td><td>לא מנכים לפי מסמך לא רשמי</td></tr>
+      <tr class="x"><td>A10</td><td>עובד יומי: מחשבים לפי הנטו של החודש האחרון, כמו עובד חודשי. <code>ימי_עבודה_בחודש</code> לא משמש</td><td>בחודש חלש הניכוי יכול להיות 0</td></tr>
+      <tr class="x"><td>A11</td><td>תיק מזונות מזוהה רק לפי סוג התיק בצו</td><td>לא יודעים אם העובד כבר משלם מזונות מצו קודם</td></tr>
+    </table>
   </div>
   <div class="card">
     <h2>איך נדע שזה באמת עובד</h2>
@@ -106,17 +125,17 @@
     </ul>
   </div>
 </section>
-<main id="pageFlow">
+<main id="pageFlow" hidden>
 <div class="chart">
-<svg viewBox="0 0 680 1060" role="img" aria-labelledby="svgTitle">
+<svg viewBox="0 0 680 1080" role="img" aria-labelledby="svgTitle">
 <title id="svgTitle">תרשים זרימה – טיפול בצווי עיקול שכר</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 
-<g class="node purple parallel" data-id="step0"><rect x="12" y="30" width="160" height="56" rx="8"/><text class="t1" x="92" y="51" text-anchor="middle">עדכון טבלה מוגנת</text><text class="t2" x="92" y="72" text-anchor="middle">תהליך מקביל · כל ינואר</text></g>
+<g class="node purple parallel" data-id="step0"><rect x="12" y="30" width="160" height="56" rx="8"/><text class="t1" x="92" y="51" text-anchor="middle">עדכון טבלה מוגנת</text><text class="t2" x="92" y="72" text-anchor="middle">תהליך מקביל · כל ינואר</text><g class="ai"><title>Claude API: סוכן שקורא את המקורות (מחוץ ל-POC)</title><circle cx="28" cy="44" r="9"/><text x="28" y="48" text-anchor="middle">✦</text></g></g>
 <path d="M24 86 V704 H38" class="arr dashed" marker-end="url(#arrow)"/>
 <text class="legend" x="18" y="200" transform="rotate(-90 18 200)" text-anchor="middle">מספק טבלה מוגנת</text>
 
-<g class="node purple" data-id="intake"><rect x="190" y="30" width="300" height="56" rx="8"/><text class="t1" x="340" y="51" text-anchor="middle">קליטת מסמך</text><text class="t2" x="340" y="72" text-anchor="middle">חילוץ שדות, OCR, פיצול PDF</text></g>
+<g class="node purple" data-id="intake"><rect x="190" y="30" width="300" height="56" rx="8"/><text class="t1" x="340" y="51" text-anchor="middle">קליטת מסמך</text><text class="t2" x="340" y="72" text-anchor="middle">חילוץ שדות, OCR, פיצול PDF</text><g class="ai"><title>Claude API: Vision + structured output</title><circle cx="206" cy="44" r="9"/><text x="206" y="48" text-anchor="middle">✦</text></g></g>
 <line x1="340" y1="86" x2="340" y2="110" class="arr" marker-end="url(#arrow)"/>
 
 <g class="node coral" data-id="hitl"><rect x="190" y="112" width="300" height="56" rx="8"/><text class="t1" x="340" y="133" text-anchor="middle">אישור אנושי לנתונים שחולצו</text><text class="t2" x="340" y="154" text-anchor="middle">צו סרוק מול השדות · HITL</text></g>
@@ -171,6 +190,7 @@
 <g class="node purple" data-id="payroll"><rect x="190" y="952" width="300" height="56" rx="8"/><text class="t1" x="340" y="973" text-anchor="middle">עדכון מערכת השכר</text><text class="t2" x="340" y="994" text-anchor="middle">עובדים.csv · עמודה ניכוי_עיקול_חודשי</text></g>
 
 <text class="legend" x="340" y="1040" text-anchor="middle">סגול = זרימה אוטומטית · כתום = בדיקה אנושית · אפור = בלי ניכוי חדש · מקווקו = תהליך מקביל</text>
+<text class="legend" x="340" y="1062" text-anchor="middle">✦ = שימוש ב-Claude API · שאר השלבים הם קוד Python רגיל, בלי מודל</text>
 </svg>
 </div>
 <aside id="panel" aria-live="polite">
@@ -214,6 +234,9 @@ const D = {
     'התהליך הראשי רק <b>קורא</b> את הטבלה האחרונה שאושרה, בשלב "חישוב ניכוי" (החץ המקווקו).',
     'הסוכן קורא את המקורות שב-<code>קישורים.txt</code>. סדר עדיפות: gov.il (פסיקה 225), חוק הגנת השכר, מלם. כתבת וואלה אינה מקור לסכומים.',
     'לכל ערך בטבלה הסוכן מציין מקור.',
+    '<b>✦ למה Claude:</b> המקורות הם דפי אינטרנט ו-PDF, וכל מקור כתוב אחרת. מבנה הטבלה והקטגוריות יכולים להשתנות משנה לשנה. סקריפט שמחפש ערך במיקום קבוע נשבר בשינוי הראשון.',
+    '<b>✦ איך זה עובד:</b><ol><li>הסוכן (Claude עם כלי קריאת דפים) קורא כל מקור לפי סדר העדיפות.</li><li>Claude מחזיר JSON לפי סכמה: קטגוריה, סכום, תאריך תוקף ומקור.</li><li>קוד Python משווה בין המקורות. אם יש אי-התאמה, הוא מסמן אותה.</li><li>אדם מאשר את הטבלה. רק אחרי האישור היא נכנסת לשימוש.</li></ol>',
+    'Claude רק <b>קורא ומחלץ</b>. הוא לא מחליט איזה סכום נכון, ולא מחשב ניכויים. השלב הזה מחוץ ל-POC. ב-POC הטבלה נקראת מהנוהל עם pymupdf, בלי Claude.',
     'הטבלה נשמרת כקובץ נתונים (JSON/CSV) עם תאריך תוקף. לא בקוד.',
     'המיפוי חייב להיות גמיש. בטבלה של 2026 הקטגוריות יכולות להשתנות.',
     'הפלט: מסמך <code>נוהל עיקולי שכר (עודכן MM-YYYY)</code>. סעיפים 1–8 לא משתנים, רק הטבלה.',
@@ -225,6 +248,13 @@ const D = {
     'שדות לחילוץ: סוג_מסמך, מספר_תיק, שם, ת.ז, זוכה, סוג_תיק, יתרת_חוב, תאריך_מסמך, תאריך_קבלה, מועד_תשובה, חיוב_חודשי (מזונות).',
     '<code>מספר_עובד</code> לא מופיע בצו. הוא נקבע רק אחרי ההתאמה.',
     'קבצים: PDF עם טקסט, PDF סרוק, PNG/JPG, TXT. לתמונות: OCR או מודל Vision.',
+    '<b>✦ Claude API:</b> כל עמוד נשלח ל-Claude (Vision) כתמונה, יחד עם שכבת הטקסט אם יש. Claude מחזיר JSON לפי סכמה קבועה (structured output). Claude רק <b>מחלץ</b>. הסיווג, ההתאמה והחישוב הם קוד Python.',
+    '<b>⚠ למה קשה לסרוק PDF, ולמה Claude</b><table><tr><th>הקושי</th><th>דוגמה</th></tr>' +
+    '<tr><td>PDF סרוק הוא תמונה, בלי טקסט</td><td>pymupdf מחזיר ריק</td></tr>' +
+    '<tr class="x"><td>שכבת הטקסט שגויה</td><td>נדב אשכנזי: 42,000 בטקסט, 4,200 בתמונה</td></tr>' +
+    '<tr><td>אין תבנית קבועה, יש רעש</td><td>חותמת על הסכום (הילה ברק), כתב יד, 2 צווים ב-PDF אחד</td></tr></table>' +
+    'Claude קורא את התמונה ומבין את ההקשר. regex ו-OCR רגיל נשברים בכל פורמט חדש.',
+    '<b>Claude לא פותר הכל:</b> PDF מוצפן או ריק מזוהה בקוד <b>לפני</b> הקריאה ל-Claude, ועובר לחריג. גם Claude יכול לטעות, ולכן משווים בין הטקסט לתמונה, ובין הספרות למילים. כל שדה עובר אישור אנושי (HITL).',
     'PDF עם כמה צווים מפצלים לצו לכל עמוד (scan_20261127: קרן לוי + רחל וקנין).',
     'משווים בין שכבת הטקסט לתמונה. נדב אשכנזי: בטקסט 42,000, בתמונה 4,200.',
     'תאריך קבלה לוקחים מחותמת "התקבל" אם יש (הילה ברק: 26.11).',
