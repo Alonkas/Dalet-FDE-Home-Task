@@ -189,3 +189,26 @@ def test_is_signed_rule_a12(stamp, signoff, expected):
     rec = check_record({"doc_type": "order", "has_signature_or_stamp": stamp, "has_registrar_signoff": signoff,
                         "confidence": 1}, unit)
     assert rec["is_signed"] is expected
+
+
+def test_period_label_and_cli_events(tmp_path, capsys, monkeypatch):
+    """Step 1.0-1.5: the month label reaches extracted.json + every review row; --events emits the GUI panels."""
+    import json
+    from src.cli import main
+    inbox = tmp_path / "in"
+    inbox.mkdir()
+    (inbox / "a.txt").write_text("x", encoding="utf-8")
+    one = lambda u, h=None: [{"doc_type": "general_notice", "confidence": 0.9}]
+    run_extract(inbox, tmp_path / "out", extract_fn=one, period="11/2026", on_unit=lambda *a: None)
+    assert json.loads((tmp_path / "out" / "extracted.json").read_text(encoding="utf-8"))["period"] == "11/2026"
+    assert [r["period"] for r in read_review(tmp_path / "out" / "review.csv")] == ["11/2026"]
+
+    assert main(["extract", "--inbox", str(inbox), "--period", "13/2026"]) == 1  # bad month
+    defaults = run_extract.__defaults__  # (out_dir, extract_fn, ...): swap the model for the fake
+    monkeypatch.setattr(run_extract, "__defaults__", (defaults[0], one) + defaults[2:])
+    assert main(["extract", "--inbox", str(inbox), "--period", "11/2026", "--events",
+                 "--out", str(tmp_path / "o2")]) == 0
+    events = [json.loads(l[1:]) for l in capsys.readouterr().out.splitlines() if l.startswith("@")]
+    assert [e["event"] for e in events] == ["files", "unit", "done"]
+    assert events[0]["files"] == [{"file": "a.txt", "units": 1, "unreadable": None}]
+    assert events[2]["review"].endswith("review.csv") and events[2]["rows"] == 1

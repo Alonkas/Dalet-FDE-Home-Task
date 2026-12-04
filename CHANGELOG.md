@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
+Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
+
+## [1.2.3] – 2026-12-04
+### Changed
+- Step 2 (review): after you click a status button (מאושר / תוקן / לא ברור / חילוץ מחדש), the page jumps to the next row below. On the last row it stays. Editing a field does not jump.
+
+## [1.2.2] – 2026-12-04
+### Changed
+- The top menu is now a vertical sidebar on the right: title + version, the three stage tabs, then the counter, reviewer name and Save. The content area uses the full page height.
+
+## [1.2.1] – 2026-12-04
+### Added
+- Step 1 (extract): progress bar with "X of N files done · pages". A file counts as done when all its pages came back from Claude. Redo runs count pages only.
+- At the end of extract: a two-note sound and a green "✓ החילוץ הסתיים" banner; the bar turns green.
+### Changed
+- CLI `--events`: the `unit` event now has a `file` field.
+
+## [1.2] – 2026-12-04
+### Added
+- `CHANGELOG.md` (this file).
+- Version number shows at the top right of the page.
+
+## [1.1.1] – 2026-12-04
+### Fixed
+- Step 2 (review): a stale red banner "יהפוך לחריג בעיבוד: not approved in human review" stayed on a row after you set its status. The page now clears the old reason when you set a status or edit a field. Save still re-checks every row on the server.
+
+## [1.1] – 2026-12-03
+### Added
+- Local web GUI (`python -m src.gui`, `http://127.0.0.1:8765`), opened by `run.bat`. Three tabs: 1 · חילוץ, 2 · אישור, 3 · עיבוד (`docs/PLAN_GUI.md`).
+  - Extract: folder dialog or path, live log, "חלץ מחדש" for `re_extract` rows.
+  - Review: row list, field form, scan beside it (PDF page / image / text), status buttons, Save (Ctrl+S), red marks for rows that will become exceptions, ↑/↓ keys.
+  - Process: run date, run, then view `summary.md`, `exceptions.md` and email drafts.
+- Step 1 sub-steps 1.0–1.5 in the CLI and the GUI (`docs/PLAN_STEP1.md`): month/year question, files found, units per file, live results table, check counts, saved path.
+- Month/year (`period`) in `extracted.json`, a read-only `period` column in `review.csv`, and the `summary.md` header.
+- Hidden CLI flag `--events` (`@{json}` lines for the GUI).
+- `tests/test_gui.py`: save round-trip, status validation, path guards.
+### Security
+- Server binds to 127.0.0.1 only, checks the `Host` header, needs `X-Requested-With: gui` on every POST, and serves only scans listed in `review.csv` and files under `output/`.
+
+## [1.0] – 2026-12-03
+### Added
+- CLI POC: `extract` (Claude reads each page → `review.csv`), human review in Excel, `process` (classify, match employee, calculate, write outputs).
+- Outputs: `summary.md`, `exceptions.md`, `emails/*.md` reply drafts, updated `עובדים.csv` and `עיקולים_פעילים.csv` copies.
+- Docs: PRD, flowchart, calculator, presentation, questions for Ronit.

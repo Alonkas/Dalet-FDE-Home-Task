@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .cli import PERIOD_RE
 from .extract import REVIEW_COLUMNS, load_review, read_review, write_review
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +21,7 @@ PAGE = Path(__file__).resolve().parent / "static" / "app.html"
 PORT = 8765
 STATUSES = {"", "approved", "corrected", "unclear", "re_extract"}
 EDITABLE = set(REVIEW_COLUMNS) - {"row_id", "source_file", "page", "scan_path", "check_first",
-                                  "confidence", "supersedes"}  # scan_path fixed: /file serves it
+                                  "confidence", "supersedes", "period"}  # scan_path fixed: /file serves it
 TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
          ".csv": "text/plain; charset=utf-8"}
@@ -190,12 +191,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/extract":
             if body.get("redo"):
-                args, kind = ["extract", "--redo"], "redo"
+                args, kind = ["extract", "--redo", "--events"], "redo"
             else:
-                inbox = str(body.get("inbox") or "")
+                inbox, period = str(body.get("inbox") or ""), str(body.get("period") or "")
+                if not PERIOD_RE.fullmatch(period):
+                    return self._send(400, {"error": "בחרו חודש ושנה (MM/YYYY)"})
                 if not inbox or not Path(inbox).is_dir():
                     return self._send(400, {"error": "התיקייה לא נמצאה"})
-                args, kind = ["extract", "--inbox", inbox], "extract"
+                args, kind = ["extract", "--inbox", inbox, "--period", period, "--events"], "extract"
             return self._start(kind, args)
 
         if path == "/api/process":

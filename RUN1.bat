@@ -5,7 +5,7 @@ set PYTHONUTF8=1
 pushd "%~dp0"
 set "VPY=.venv\Scripts\python.exe"
 
-call :ask "Read this month's orders" "A window asks for the folder of this month's garnishment orders. Claude then reads every page and writes output\review.csv. An old review.csv is backed up first. This step costs API calls." || goto abort
+call :ask "Read this month's orders" "You type the month and year (MM/YYYY), then a window asks for the folder of this month's garnishment orders. Claude then reads every page and writes output\review.csv. An old review.csv is backed up first. This step costs API calls." || goto abort
 rem Exit code 1 = Cancel in the window or a bad folder; the app already printed why.
 "%VPY%" -m src.cli extract || goto abort
 

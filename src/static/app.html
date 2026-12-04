@@ -8,19 +8,20 @@
           --accent:#2457d6; --ok:#1a7f4b; --warn:#b54708; --bad:#c0262d; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--text);
-         height:100vh; display:flex; flex-direction:column; }
-  header { display:flex; align-items:center; gap:16px; padding:8px 16px; background:var(--card);
-           border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0 0 0 8px; }
-  .tabs { display:flex; gap:4px; }
-  .tab { border:1px solid var(--line); background:var(--bg); padding:6px 14px; border-radius:6px; cursor:pointer; font:inherit; }
+         height:100vh; display:flex; }  /* rtl: the menu (first child) sits on the right */
+  header { width:190px; flex:none; display:flex; flex-direction:column; gap:12px; padding:14px 12px; background:var(--card);
+           border-left:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0 0 6px; }
+  .tabs { display:flex; flex-direction:column; gap:4px; }
+  .tab { border:1px solid var(--line); background:var(--bg); padding:8px 12px; border-radius:6px; cursor:pointer; font:inherit; text-align:right; }
+  header .who { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
   .tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
   .spacer { flex:1; }
   button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--line); background:var(--card); padding:6px 12px; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button:disabled { opacity:.5; cursor:default; }
   input, select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:4px; width:100%; }
-  main { flex:1; min-height:0; }
+  main { flex:1; min-width:0; height:100vh; }
   section { display:none; height:100%; }
   section.on { display:block; }
   .pad { padding:16px; max-width:1000px; }
@@ -61,11 +62,27 @@
   .empty { padding:24px; color:var(--muted); }
   #outs button { display:block; width:100%; text-align:right; margin-bottom:4px; }
   .grid2 { display:grid; grid-template-columns:240px 1fr; gap:12px; margin-top:12px; }
+  #extract.on { overflow:auto; }
+  #steps h3 { font-size:14px; margin:16px 0 6px; }
+  table.t { border-collapse:collapse; width:100%; background:var(--card); font-size:13px; }
+  table.t th, table.t td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; }
+  table.t th { background:var(--bg); color:var(--muted); font-weight:normal; }
+  table.t td.flags { color:var(--bad); }
+  .path { direction:ltr; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:6px;
+          padding:6px 10px; margin-bottom:8px; font-family:Consolas, monospace; }
+  details { margin-top:12px; }
+  .prog { margin:12px 0 4px; max-width:520px; }
+  .prog progress { width:100%; height:14px; accent-color:var(--accent); }
+  .prog.done progress { accent-color:var(--ok); }
+  .done-banner { background:#dcfae6; color:var(--ok); border:1px solid #a6f4c5; padding:10px 14px; border-radius:6px;
+                 font-weight:bold; margin-top:12px; animation:pop .6s ease-out; }
+  @keyframes pop { 0% { transform:scale(.9); opacity:0; } 60% { transform:scale(1.03); opacity:1; } 100% { transform:scale(1); } }
+  .ver { font-size:11px; font-weight:normal; color:var(--muted); }
 </style>
 </head>
 <body>
 <header>
-  <h1>עיקולי שכר</h1>
+  <h1>עיקולי שכר <small id="ver" class="ver"></small></h1>
   <nav class="tabs">
     <button class="tab" data-tab="extract">1 · חילוץ</button>
     <button class="tab" data-tab="review">2 · אישור</button>
@@ -73,14 +90,18 @@
   </nav>
   <span class="spacer"></span>
   <span id="counter" class="msg"></span>
-  <label class="row-flex" style="width:220px">שם המאשר/ת <input id="reviewer" placeholder="למשל: רונית"></label>
+  <label class="who">שם המאשר/ת <input id="reviewer" placeholder="למשל: רונית"></label>
   <button id="save" class="primary" disabled>שמור</button>
 </header>
 
 <main>
   <section id="extract"><div class="pad">
     <h2>שלב 1 – חילוץ הנתונים מהדואר הנכנס</h2>
-    <p>בוחרים את תיקיית הדואר של החודש. המערכת שולחת כל עמוד ל-Claude ויוצרת טבלת אישור. אם כבר קיימת טבלה, היא נשמרת קודם כגיבוי.</p>
+    <p>בוחרים חודש ושנה ואת תיקיית הדואר של החודש. המערכת שולחת כל עמוד ל-Claude ויוצרת טבלת אישור. אם כבר קיימת טבלה, היא נשמרת קודם כגיבוי.</p>
+    <div class="row-flex" style="max-width:520px;margin-bottom:8px">
+      <label style="white-space:nowrap">1.0 · על איזה חודש ושנה עובדים?</label>
+      <input id="period" type="month">
+    </div>
     <div class="row-flex">
       <button id="pick">בחר תיקייה…</button>
       <input id="inbox" placeholder="נתיב התיקייה" dir="ltr">
@@ -90,7 +111,8 @@
       <button id="run-redo" hidden>חלץ מחדש את השורות שסומנו "חילוץ מחדש"</button>
     </div>
     <div id="extract-msg" class="msg"></div>
-    <pre id="extract-log" class="log" hidden></pre>
+    <div id="steps"></div>
+    <details id="extract-log-box" hidden><summary>יומן מלא</summary><pre id="extract-log" class="log"></pre></details>
   </div></section>
 
   <section id="review">
@@ -118,6 +140,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
+const VERSION = "1.2.3";  // bump on every change + CHANGELOG.md
+$("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
 const FIELDS = [
   ["doc_type","סוג מסמך"], ["case_number","מספר תיק"], ["debtor_name","שם החייב"], ["debtor_id","ת.ז. חייב"],
@@ -188,8 +212,10 @@ function renderList() {
 function select(i) { sel = i; renderList(); renderRow(); $("list").children[i]?.scrollIntoView({ block:"nearest" }); }
 function setStatus(st) {
   const r = rows[sel], who = $("reviewer").value.trim();
-  if (!who) { alert("נא למלא קודם את שם המאשר/ת (למעלה)."); $("reviewer").focus(); return; }
-  r.status = st; r.reviewed_by = who; setDirty(true); renderList(); renderRow();
+  if (!who) { alert("נא למלא קודם את שם המאשר/ת (בתפריט מימין)."); $("reviewer").focus(); return; }
+  r.status = st; r.reviewed_by = who; delete errors[r.row_id];  // old reason is from the saved file; Save rechecks
+  setDirty(true);
+  if (sel < rows.length - 1) select(sel + 1); else { renderList(); renderRow(); }  // next row below; last row stays
 }
 function renderRow() {
   const form = $("form"), r = rows[sel];
@@ -210,6 +236,7 @@ function renderRow() {
     input.value = r[name];
     input.oninput = () => {
       r[name] = input.value;
+      if (errors[r.row_id]) { delete errors[r.row_id]; renderList(); form.querySelector(".err")?.remove(); }
       if (!r.status || r.status === "approved") { r.status = "corrected"; r.reviewed_by = $("reviewer").value.trim(); renderList(); }
       setDirty(true);
     };
@@ -259,13 +286,14 @@ function poll() {
   polling = setInterval(async () => {
     const j = await api("/api/job");
     const proc = j.kind === "process", log = $(proc ? "process-log" : "extract-log");
-    log.hidden = false; log.textContent = j.lines.join("\n"); log.scrollTop = log.scrollHeight;
+    log.textContent = j.lines.filter(l => !l.startsWith("@")).join("\n"); log.scrollTop = log.scrollHeight;
+    if (proc) log.hidden = false; else { $("extract-log-box").hidden = false; renderSteps(j.lines); }
     const target = proc ? "process-msg" : "extract-msg";
     if (j.running) { msg(target, "רץ…"); return; }
     clearInterval(polling); setBusy(false);
     if (j.code === 0) {
-      msg(target, proc ? "העיבוד הסתיים. הקבצים מוצגים למטה." : "החילוץ הסתיים. עוברים לאישור.");
-      if (proc) loadOutputs(); else { await loadReview(); show("review"); }
+      msg(target, proc ? "העיבוד הסתיים. הקבצים מוצגים למטה." : "החילוץ הסתיים.");
+      if (proc) loadOutputs(); else { chime(); await loadReview(); }
     } else msg(target, `נכשל (קוד ${j.code}). פרטים ביומן.`, true);
   }, 1000);
 }
@@ -275,9 +303,11 @@ $("pick").onclick = async () => {
   catch (e) { msg("extract-msg", e.message, true); }
 };
 $("run-extract").onclick = () => {
+  if (!$("period").value) return msg("extract-msg", "בחרו קודם חודש ושנה.", true);
   if (!$("inbox").value.trim()) return msg("extract-msg", "בחרו קודם תיקייה.", true);
   if (rows.some(r => r.status) && !confirm("חילוץ חדש יוצר טבלת אישור חדשה (הישנה נשמרת כגיבוי). להמשיך?")) return;
-  startJob("/api/extract", { inbox:$("inbox").value.trim() });
+  const [y, m] = $("period").value.split("-");
+  startJob("/api/extract", { inbox:$("inbox").value.trim(), period:`${m}/${y}` });
 };
 $("run-redo").onclick = () => { show("extract"); startJob("/api/extract", { redo:true }); };
 $("run-process").onclick = () => {
@@ -285,6 +315,63 @@ $("run-process").onclick = () => {
   if (pending && !confirm(`${pending} שורות עדיין לא אושרו ויעברו לרשימת החריגים. להמשיך?`)) return;
   startJob("/api/process", { today:$("today").value });
 };
+
+function chime() {  // short two-note sound, no audio file needed
+  try {
+    const ctx = new AudioContext();
+    [[660, 0], [880, .15]].forEach(([f, t]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .4);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .4);
+    });
+  } catch {}
+}
+function progress(files, units, done) {
+  // files done = every unit of the file came back; redo has no "files" event, so it counts pages only
+  const perFile = {}; units.forEach(u => perFile[u.file] = (perFile[u.file] || 0) + 1);
+  const pages = units.length, pageTotal = units.at(-1)?.total ?? files?.total_units ?? 0;
+  let label, value, max;
+  if (files) {
+    max = files.files.length;
+    value = files.files.filter(f => (perFile[f.file] || 0) >= f.units).length;
+    label = `${value} מתוך ${max} קבצים הושלמו · ${pages}/${pageTotal} עמודים`;
+  } else { max = pageTotal; value = pages; label = `${pages} מתוך ${pageTotal} עמודים הושלמו`; }
+  return el("div", { class:"prog" + (done ? " done" : "") },
+    el("div", {}, done ? "✓ " + label : label), el("progress", { max:max || 1, value }));
+}
+
+// ---- Step 1 panels, drawn from the "@{json}" lines that extract --events prints
+function table(head, body, cls = "") {
+  return el("table", { class:"t " + cls }, el("thead", {}, el("tr", {}, ...head.map(h => el("th", {}, h)))),
+    el("tbody", {}, ...body.map(r => el("tr", {}, ...r.map((c, i) =>
+      el("td", cls && i === r.length - 1 ? { class:"flags" } : {}, String(c ?? "")))))));
+}
+function renderSteps(lines) {
+  const ev = lines.filter(l => l.startsWith("@")).map(l => JSON.parse(l.slice(1)));
+  const files = ev.find(e => e.event === "files"), units = ev.filter(e => e.event === "unit"), done = ev.find(e => e.event === "done");
+  const parts = [];
+  if (files || units.length) parts.push(progress(files, units, done));
+  if (done) parts.push(el("div", { class:"done-banner" }, `✓ החילוץ הסתיים – ${done.rows} שורות מוכנות לאישור`));
+  if (files) {
+    parts.push(el("h3", {}, `1.1 · נמצאו ${files.files.length} קבצים בתיקייה`));
+    parts.push(el("h3", {}, `1.2 · פוצלו ל-${files.total_units} יחידות (עמוד PDF / תמונה / קובץ טקסט)`));
+    parts.push(table(["קובץ", "יחידות"], files.files.map(f => [f.file, f.unreadable ? "✗ " + f.unreadable : f.units])));
+  }
+  if (files || units.length) {
+    const total = units.at(-1)?.total ?? files.total_units;
+    parts.push(el("h3", {}, `1.3 · תוצאות Claude (${units.length} מתוך ${total})`));
+    parts.push(table(["קובץ / עמוד", "סוג", "מספר תיק", "חייב", "סכום", "ביטחון", "לבדוק קודם"],
+      units.flatMap(u => u.rows.map(r => [`${r.source_file} p${r.page}`, r.doc_type, r.case_number, r.debtor_name,
+        r.debt_amount, Number(r.confidence).toFixed(2), r.check_first.join(", ")])), "res"));
+  }
+  if (done) {
+    parts.push(el("h3", {}, `1.4 · בדיקות: ${done.rows} שורות, ${done.flagged} מסומנות "לבדוק קודם"`));
+    parts.push(el("h3", {}, "1.5 · טבלת האישור נשמרה ב:"), el("div", { class:"path" }, done.review),
+      el("button", { class:"primary", onclick:() => show("review") }, "המשך לשלב 2 – אישור"));
+  }
+  $("steps").replaceChildren(...parts);
+}
 
 // ---- outputs
 async function loadOutputs() {

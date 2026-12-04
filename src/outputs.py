@@ -254,7 +254,7 @@ def exceptions_md(rows: list[dict], redo: list[dict], warning: str | None, today
 
 # --- Phase 6: run summary ----------------------------------------------------------------
 
-def summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table) -> str:
+def summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table, period="") -> str:
     total = sum(calc["monthly"].values(), Decimal(0))
     counts = [
         ("מסמכים (שורות ב-review.csv)", documents),
@@ -270,7 +270,8 @@ def summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, 
         ("טיוטות מייל", len(draft_list)),
         ("סכום ניכויים חודשי כולל", f"{money(total)} ₪"),
     ]
-    lines = ["# סיכום ריצה", "", f"תאריך ריצה: {ddmm(today)}. טבלה מוגנת: `{table['source']}`.", ""]
+    lines = ["# סיכום ריצה" + (f" – {period}" if period else ""), "",
+             f"תאריך ריצה: {ddmm(today)}. טבלה מוגנת: `{table['source']}`.", ""]
     if warning:
         lines += [f"> ⚠ {warning}", ""]
     lines += ["| מדד | ערך |", "|---|---|"] + [f"| {k} | {v} |" for k, v in counts]
@@ -315,7 +316,7 @@ def summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, 
     return "\n".join(lines)
 
 
-def write_outputs(out, routing, calc, active_rows, employees, table, today, documents, orders):
+def write_outputs(out, routing, calc, active_rows, employees, table, today, documents, orders, period=""):
     warning = table["warning"]
     write_active(calc, active_rows, out / "עיקולים_פעילים.csv", today)
     write_employees(employees, calc["monthly"], out / "עובדים.csv")
@@ -329,6 +330,6 @@ def write_outputs(out, routing, calc, active_rows, employees, table, today, docu
     exc_rows = exception_rows(routing, calc, employees, today)
     (out / "exceptions.md").write_text(exceptions_md(exc_rows, routing["redo"], warning, today), encoding="utf-8")
     (out / "summary.md").write_text(
-        summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table), encoding="utf-8")
+        summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table, period), encoding="utf-8")
     return {"drafts": len(draft_list), "exceptions": len(exc_rows),
             "total": sum(calc["monthly"].values(), Decimal(0))}

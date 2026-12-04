@@ -316,7 +316,7 @@ REVIEW_COLUMNS = [
     "creditor", "case_type", "debt_amount", "debt_amount_words_text", "debt_amount_words",
     "debt_amount_text_layer",
     "monthly_alimony", "doc_date", "received_date", "reply_deadline", "is_resend", "addressee",
-    "is_signed", "bureau_address", "confidence", "supersedes",
+    "is_signed", "bureau_address", "confidence", "supersedes", "period",
 ]
 
 
@@ -401,14 +401,21 @@ def _json_default(value):
 
 
 def _progress_line(i, total, unit, new) -> str:
-    """'[ 3/22] scan_x.pdf p1 ... order conf 0.95 (!) check first' - one line per unit."""
+    """'[ 3/22] scan_x.pdf p1 ... order 612077-02-26 Name 62,000.00 conf 0.95 (!) check: debt_amount'"""
     head = f"[{i:>{len(str(total))}}/{total}] {unit['source_file']} p{unit['page']} ..."
-    parts = [f"{r['doc_type']} conf {r['confidence']:.2f}" + (" (!) check first" if r["check_first"] else "")
+    parts = [" ".join(str(v) for v in (r["doc_type"], r["case_number"], r["debtor_name"],
+                                        f"{r['debt_amount']:,}" if r["debt_amount"] is not None else None) if v)
+             + f" conf {r['confidence']:.2f}"
+             + (f" (!) check: {', '.join(r['check_first'])}" if r["check_first"] else "")
              for r in new]
     return f"{head} {' | '.join(parts)}"
 
 
-def _extract_units(units, extract_fn, hint=None) -> list[dict]:
+def _print_progress(i, total, unit, new):
+    print(_progress_line(i, total, unit, new), flush=True)
+
+
+def _extract_units(units, extract_fn, hint=None, on_unit=_print_progress) -> list[dict]:
     records = []
     for i, unit in enumerate(units, 1):
         start = len(records)
@@ -425,7 +432,7 @@ def _extract_units(units, extract_fn, hint=None) -> list[dict]:
                 records.extend(check_record(raw, unit) for raw in raws)
             else:
                 records.append(unreadable_record(unit, error))
-        print(_progress_line(i, len(units), unit, records[start:]), flush=True)
+        on_unit(i, len(units), unit, records[start:])
     return records
 
 
@@ -434,11 +441,14 @@ def _write_json(path, data):
                           encoding="utf-8")
 
 
-def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, confirm=None) -> list[dict] | None:
+def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, confirm=None,
+                period=None, on_unit=_print_progress) -> list[dict] | None:
     """extract: inbox -> extracted.json + review.csv (all rows pending).
     extract --redo: re-extract only rows marked re_extract, append new pending rows.
     The old row stays in review.csv for the record; `supersedes` links the new rows to it.
-    confirm(intake, units) -> bool is asked before any extraction; False -> None, nothing written."""
+    confirm(intake, units) -> bool is asked before any extraction; False -> None, nothing written.
+    period ("MM/YYYY") is a label only: stored in extracted.json and on every row; redo keeps it.
+    on_unit(i, total, unit, new_records) is called after each unit (default: one progress line)."""
     out = Path(out_dir)
     review_path, json_path = out / "review.csv", out / "extracted.json"
 
@@ -452,10 +462,10 @@ def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, 
             backup = out / f"review_{datetime.now():%Y%m%d_%H%M%S}.csv"
             shutil.copy2(review_path, backup)
             print(f"Old review.csv saved as {backup.name}")
-        records = _extract_units(units, extract_fn)
+        records = _extract_units(units, extract_fn, on_unit=on_unit)
         for i, r in enumerate(records, 1):
-            r["row_id"] = f"{i:03d}"
-        _write_json(json_path, {"intake": intake, "records": records})
+            r["row_id"], r["period"] = f"{i:03d}", period
+        _write_json(json_path, {"period": period, "intake": intake, "records": records})
         write_review(records, review_path)
         return records
 
@@ -465,8 +475,8 @@ def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, 
     new = []
     for row in sorted(load_review(review_path)["redo"], key=lambda r: r["row_id"]):
         units = [u for u in split_units(row["scan_path"]) if u["page"] == int(row["page"] or 1)]
-        for rec in _extract_units(units, extract_fn, hint=row["note"] or None):
-            rec["row_id"], rec["supersedes"] = f"{next_id:03d}", row["row_id"]
+        for rec in _extract_units(units, extract_fn, hint=row["note"] or None, on_unit=on_unit):
+            rec["row_id"], rec["supersedes"], rec["period"] = f"{next_id:03d}", row["row_id"], row["period"]
             next_id += 1
             new.append(rec)
     archive["records"].extend(new)
