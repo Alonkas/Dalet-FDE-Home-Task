@@ -119,8 +119,11 @@ def category(status: str, kids) -> str | None:
 ALIMONY = "מזונות"
 
 
-def classify(records: list[dict], active_rows: list[dict], summary_rows: list[dict] = ()) -> dict:
+def classify(records: list[dict], active_rows: list[dict], summary_rows: list[dict] = (),
+             employees: list[dict] = ()) -> dict:
     """Route every human-approved record (BR-17) by doc_type and handle each case once (BR-07).
+    employees: rows of עובדים.csv. A cancellation closes a case only if its ת.ז is the ID of the
+    employee who owns that case; without employees every cancellation is an exception (fail safe).
 
     Returns lists: orders (go on to Phase 4), cancellations (case -> closed), notes,
     notices, summary_lists, duplicates, exceptions (to Ronit, with rule + reason), and
@@ -128,7 +131,8 @@ def classify(records: list[dict], active_rows: list[dict], summary_rows: list[di
     Records are handled in received-date order, so the first copy of a case is kept and a
     later resend only marks it urgent."""
     active = {normalize_case_number(r["מספר_תיק"]): r for r in active_rows}
-    out = {k: [] for k in ("orders", "cancellations", "notes", "notices", "summary_lists",
+    id_by_number = {e["מספר_עובד"]: normalize_id(e["תעודת_זהות"]) for e in employees}
+    out ={k: [] for k in ("orders", "cancellations", "notes", "notices", "summary_lists",
                            "duplicates", "exceptions", "summary_pending", "summary_known")}
     kept = {}  # case number -> order entry, for in-run duplicates
 
@@ -157,11 +161,24 @@ def classify(records: list[dict], active_rows: list[dict], summary_rows: list[di
                 kept[case] = {"record": rec, "urgent": rec["is_resend"]}
                 out["orders"].append(kept[case])
         elif doc_type == "cancellation":
-            if case in active:
-                out["cancellations"].append({"record": rec, "active_row": active[case], "status": "closed",
-                                             "deduction": 0, "rule": "BR-09"})
-            else:
+            # BR-09: a wrong match stops a deduction we must make, so the notice must fit the case.
+            row = active.get(case)
+            owner_id = id_by_number.get(row["מספר_עובד"]) if row else None
+            if row is None:
                 exception(rec, "BR-09", f"הודעת ביטול לתיק שלא מופיע ב-עיקולים_פעילים.csv ({case or 'חסר'})")
+            elif not same_employer(rec.get("addressee")):
+                exception(rec, "BR-09", f"הודעת הביטול לא ממוענת למעסיק (נמען: {rec.get('addressee') or 'חסר'})")
+            elif not rec.get("debtor_id"):
+                exception(rec, "BR-09", f"אין ת.ז בהודעת הביטול: אי אפשר לוודא שהיא שייכת לתיק {case}")
+            elif rec["debtor_id"] != owner_id:
+                exception(rec, "BR-09", f"ת.ז בהודעה ({rec['debtor_id']}) שונה מת.ז של בעל התיק {case} "
+                                        f"({owner_id or 'לא נמצא ב-עובדים.csv'})")
+            else:
+                # Open question 16, decided 05.12.2026: an unsigned notice still stops the deduction.
+                warnings = [] if rec.get("is_signed") is True else \
+                    ["הודעת ביטול לא חתומה: הניכוי הופסק בכל זאת (שאלה פתוחה 16)"]
+                out["cancellations"].append({"record": rec, "active_row": row, "status": "closed",
+                                             "deduction": 0, "rule": "BR-09", "warnings": warnings})
         elif doc_type == "internal_note" and rec.get("is_handwritten"):
             # BR-20: a name read from handwriting is not reliable (3 live runs, 3 wrong names).
             # Never link it to a garnishment; Ronit decides. The extract-side suggestion goes along.
@@ -320,7 +337,7 @@ def calculate(matched: list[dict], active_rows: list[dict], cancellations: list[
     Returns garnishments (one per case), monthly (employee number -> total, BR-18), notes (linked),
     exceptions (BR-13 balance reached 0, unlinked notes, cannot compute)."""
     by_number = {e["מספר_עובד"]: e for e in employees}
-    closed = {normalize_case_number(c["active_row"]["מספר_תיק"]) for c in cancellations}
+    closed = {normalize_case_number(c["active_row"]["מספר_תיק"]): c.get("warnings", []) for c in cancellations}
     linked, exceptions = _note_cases(notes, active_rows, employees)
     disputed = {case for n in linked for case in n["cases"]}
 
@@ -350,7 +367,7 @@ def calculate(matched: list[dict], active_rows: list[dict], cancellations: list[
         if emp and emp["סוג_שכר"] == DAILY and "שכר יומי – הסכום ישתנה מחודש לחודש" not in it["notes"]:
             it["notes"].append("שכר יומי – הסכום ישתנה מחודש לחודש")  # A10
         if it["status"] == "closed":
-            it["notes"].append("בוטל בהודעת ביטול (BR-09). ניכוי 0")
+            it["notes"] += ["בוטל בהודעת ביטול (BR-09). ניכוי 0"] + closed[it["case"]]
         elif it["balance"] <= 0:
             it["status"] = "awaiting_bureau"
             it["notes"].append("היתרה 0: ניכוי 0, ממתין לאישור הלשכה (BR-13)")

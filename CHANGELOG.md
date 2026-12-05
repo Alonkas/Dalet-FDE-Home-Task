@@ -3,6 +3,14 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.14] – 2026-12-05
+### Changed
+- **BR-09 (cancellation) safety checks.** A cancellation notice closes a case only if the case is active, the notice is addressed to the employer, and its ת.ז equals the ID of the employee who owns that case (via `עובדים.csv`). Otherwise it is a BR-09 exception and the deduction continues. Before, a case number alone was enough, so a misread number could close the wrong garnishment.
+- Open question 16 decided: an **unsigned** cancellation still stops the deduction; the case gets the note "הודעת ביטול לא חתומה".
+- `classify()` takes `employees` (without it every cancellation is an exception). Exceptions report: BR-09 questions now say what to verify.
+### Added
+- Review step: cancellation rows flag `case_number`, `debtor_id`, `addressee`, `is_signed` when missing, like orders.
+
 ## [1.2.13] – 2026-12-05
 ### Added
 - Rule **BR-20**: a handwritten internal note is never processed automatically. It goes to the exceptions report for Ronit, with the name as read and the "אולי: ..." suggestion; it is not linked to any garnishment, so no case becomes "פעיל + הערה". Typed notes keep BR-06.

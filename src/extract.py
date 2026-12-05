@@ -330,6 +330,12 @@ def check_record(raw: dict, unit: dict, known_names: list | None = None) -> dict
                              ("reply_deadline", raw.get("reply_deadline"))):
             if not value:
                 flags.append(field)
+    elif doc_type == "cancellation":  # BR-09: classify() needs these to close the right case
+        if not same_employer(raw.get("addressee")):
+            flags.append("addressee")
+        if is_signed is not True:
+            flags.append("is_signed")
+        flags += [f for f, v in (("case_number", case), ("debtor_id", debtor_id)) if not v]
     name = raw.get("debtor_name")
     if doc_type == "internal_note" and known_names is not None \
             and _squash_name(name) not in {_squash_name(n) for n in known_names}:

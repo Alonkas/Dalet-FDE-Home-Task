@@ -106,6 +106,37 @@ def test_cancellation_for_unknown_case_is_exception():
     assert r["cancellations"] == [] and r["exceptions"][0]["rule"] == "BR-09"
 
 
+CANCEL_ACTIVE = [{"מספר_תיק": "204417-03-26", "מספר_עובד": "1046"}]
+CANCEL_EMPLOYEES = [{"מספר_עובד": "1046", "תעודת_זהות": "097155322"}]
+
+
+def _cancel(**extra):
+    return _order(**{"doc_type": "cancellation", "case_number": "204417-03-26", "debtor_id": "097155322", **extra})
+
+
+@pytest.mark.parametrize("bad, why", [({"debtor_id": "019883357"}, "שונה מת.ז של בעל התיק"),
+                                      ({"debtor_id": None}, "אין ת.ז"),
+                                      ({"addressee": 'חברה אחרת בע"מ'}, "לא ממוענת")])
+def test_cancellation_must_fit_the_case(bad, why):
+    """BR-09: a notice that does not fit the case never stops a deduction."""
+    r = classify([_cancel(**bad)], CANCEL_ACTIVE, employees=CANCEL_EMPLOYEES)
+    assert r["cancellations"] == [] and r["exceptions"][0]["rule"] == "BR-09"
+    assert why in r["exceptions"][0]["reason"]
+
+
+def test_cancellation_without_employees_is_exception():
+    r = classify([_cancel()], CANCEL_ACTIVE)
+    assert r["cancellations"] == [] and "לא נמצא ב-עובדים.csv" in r["exceptions"][0]["reason"]
+
+
+def test_unsigned_cancellation_still_closes_with_warning():
+    """Open question 16, decided: stop deducting, but say the notice was not signed."""
+    c, = classify([_cancel(is_signed=None)], CANCEL_ACTIVE, employees=CANCEL_EMPLOYEES)["cancellations"]
+    assert c["status"] == "closed" and "לא חתומה" in c["warnings"][0]
+    signed, = classify([_cancel()], CANCEL_ACTIVE, employees=CANCEL_EMPLOYEES)["cancellations"]
+    assert signed["warnings"] == []
+
+
 def test_process_command_end_to_end(extracted):
     out, _ = extracted
     rows = read_review(out / "review.csv")

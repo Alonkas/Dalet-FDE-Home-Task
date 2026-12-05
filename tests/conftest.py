@@ -99,4 +99,4 @@ def routing(extracted):
     write_review(rows, out / "review.csv")
     approved = load_review(out / "review.csv")["approved"]
     summary = load_csv(DATA / "ריכוז צווים 24-11-2026.csv")
-    return classify(approved, load_csv(DATA / "עיקולים_פעילים.csv"), summary)
+    return classify(approved, load_csv(DATA / "עיקולים_פעילים.csv"), summary, load_csv(DATA / "עובדים.csv"))

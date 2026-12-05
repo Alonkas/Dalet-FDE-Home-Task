@@ -95,6 +95,15 @@ def test_unsigned_or_unknown_signature_is_flagged(extracted):
     assert "is_signed" in by_file(records, "FW פקס מההוצאה לפועל.txt")["check_first"]
 
 
+def test_cancellation_fields_flagged_for_review(extracted):
+    """BR-09: the reviewer is pointed at what decides which case gets closed."""
+    _, records = extracted
+    assert "debtor_id" not in by_file(records, "scan_20261118_1540.pdf")["check_first"]  # Galit: complete
+    unit = {"source_file": "c.pdf", "page": 1, "path": "c.pdf", "text_layer": None, "image_b64": None}
+    rec = check_record({"doc_type": "cancellation", "case_number": "204417-03-26", "confidence": 0.95}, unit)
+    assert {"debtor_id", "addressee", "is_signed"} <= set(rec["check_first"])
+
+
 def test_review_csv_pending_with_flagged_rows_first(extracted):
     out, records = extracted
     rows = read_review(out / "review.csv")

@@ -142,7 +142,7 @@ def _process(args) -> int:
     data = Path(args.data)
     active, employees = load_csv(data / "עיקולים_פעילים.csv"), load_csv(data / "עובדים.csv")
     summary = [row for p in sorted(data.glob("ריכוז צווים *.csv")) for row in load_csv(p)]
-    routing = classify(hitl["approved"], active, summary)
+    routing = classify(hitl["approved"], active, summary, employees)
     routing["exceptions"] = [{"record": r, "rule": "BR-17", "reason": r["reason"]}
                              for r in hitl["exceptions"]] + routing["exceptions"]
     match = match_employees(routing.pop("orders"), employees)
