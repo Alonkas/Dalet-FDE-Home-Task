@@ -74,7 +74,7 @@ FIELDS = {
     "case_number": _STR, "debtor_name": _STR, "debtor_id": _STR, "creditor": _STR,
     "case_type": _STR, "debt_amount": _STR, "debt_amount_words_text": _STR, "monthly_alimony": _STR,
     "doc_date": _STR, "received_stamp_date": _STR, "reply_deadline": _STR,
-    "is_resend": {"type": "boolean"}, "addressee": _STR,
+    "is_resend": {"type": "boolean"}, "is_handwritten": {"type": "boolean"}, "addressee": _STR,
     "has_signature_or_stamp": {"type": ["boolean", "null"]}, "has_registrar_signoff": {"type": ["boolean", "null"]},
     "bureau_address": _STR, "confidence": {"type": "number"},
     "warnings": {"type": "array", "items": {"type": "string"}},
@@ -115,6 +115,8 @@ Rules:
 - debtor_id: digits only, as written. case_number: as written (e.g. 612077-02-26).
 - case_type: the case type as written (e.g. ביצוע שטר, מזונות, חוב ארנונה).
 - is_resend: true only if the document says it is a repeat/resend (e.g. "משלוח חוזר").
+- is_handwritten: true if the main text of the document is written by hand (not printed or typed).
+  A handwritten signature or date on a printed document does not count.
 - addressee: the holder/employer the document is addressed to.
 - Report what you SEE; code decides validity. has_signature_or_stamp: a handwritten signature
   or an official bureau stamp is visible (a "received" stamp of the employer does not count).
@@ -349,7 +351,8 @@ def check_record(raw: dict, unit: dict, known_names: list | None = None) -> dict
         "debt_amount_text_layer": text_amount,
         "monthly_alimony": _amount(raw.get("monthly_alimony")),
         "doc_date": doc_date, "received_date": received, "reply_deadline": _date(raw.get("reply_deadline")),
-        "is_resend": bool(raw.get("is_resend")), "addressee": raw.get("addressee"),
+        "is_resend": bool(raw.get("is_resend")), "is_handwritten": bool(raw.get("is_handwritten")),
+        "addressee": raw.get("addressee"),
         "is_signed": is_signed, "bureau_address": normalize_bureau(raw.get("bureau_address")),
         "confidence": confidence, "warnings": warnings,
         "boxes": json.dumps(raw["boxes"]) if raw.get("boxes") else None,
@@ -367,7 +370,7 @@ REVIEW_COLUMNS = [
     "source_file", "page", "scan_path", "doc_type", "case_number", "debtor_name", "debtor_id",
     "creditor", "case_type", "debt_amount", "debt_amount_words_text", "debt_amount_words",
     "debt_amount_text_layer",
-    "monthly_alimony", "doc_date", "received_date", "reply_deadline", "is_resend", "addressee",
+    "monthly_alimony", "doc_date", "received_date", "reply_deadline", "is_resend", "is_handwritten", "addressee",
     "is_signed", "bureau_address", "confidence", "supersedes", "period", "boxes",
 ]
 
@@ -411,7 +414,7 @@ def row_to_record(row: dict) -> dict:
         rec[f] = parse_amount(row[f])
     for f in ("doc_date", "received_date", "reply_deadline"):
         rec[f] = parse_date(row[f])
-    for f in ("is_resend", "is_signed"):
+    for f in ("is_resend", "is_signed", "is_handwritten"):
         value = row[f].strip().lower()
         if value not in boolean:
             raise ValueError(f"{f} must be true/false, got {row[f]!r}")

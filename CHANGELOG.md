@@ -3,6 +3,11 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.13] – 2026-12-05
+### Added
+- Rule **BR-20**: a handwritten internal note is never processed automatically. It goes to the exceptions report for Ronit, with the name as read and the "אולי: ..." suggestion; it is not linked to any garnishment, so no case becomes "פעיל + הערה". Typed notes keep BR-06.
+- New extraction field `is_handwritten` (plain boolean, so the schema stays within the API's 16 union-typed parameters), a new `review.csv` column after `is_resend`, and a "כתב יד" yes/no field in step 2. An older `review.csv` without the column reads as "not handwritten".
+
 ## [1.2.12] – 2026-12-05
 ### Added
 - An internal note whose name is not in `עובדים.csv` now suggests employees with a close last name in its warning: "השם בפתק (פוך פרנץ) לא נמצא ב-עובדים.csv. אולי: דוד פרץ". Last name only, similarity ≥ 0.8 (`similar_employees()`, stdlib `difflib`). Finds דוד פרץ for all 3 misreads seen in live runs; no suggestion for stray words like "תרגיל".

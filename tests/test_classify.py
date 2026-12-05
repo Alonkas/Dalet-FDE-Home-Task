@@ -27,11 +27,29 @@ def test_cancellation_closes_case(routing):
     assert galit["status"] == "closed" and galit["deduction"] == 0
 
 
-def test_internal_note_documented_only(routing):
-    note, = routing["notes"]
-    assert note["record"]["debtor_name"] == "דוד פרץ"
+def test_handwritten_note_goes_to_ronit(routing):
+    """BR-20: the name in a handwritten note is not used. The note is an exception, not linked."""
+    assert routing["notes"] == []
+    exc, = [e for e in routing["exceptions"] if e["rule"] == "BR-20"]
+    assert exc["record"]["source_file"] == "IMG_8671.JPG" and "השם שנקרא: דוד פרץ" in exc["reason"]
     # the 2,100 deduction of case 118830-09-25 is untouched: not cancelled, not an order
     assert "118830-09-25" not in cases(routing["cancellations"]) + cases(routing["orders"])
+
+
+def test_typed_note_documented_only():
+    """BR-06 still holds for a typed note: documented, no exception."""
+    rec = {"doc_type": "internal_note", "is_handwritten": False, "debtor_name": "דוד פרץ", "case_number": None,
+           "received_date": date(2026, 11, 19), "source_file": "note.txt", "page": 1, "warnings": []}
+    out = classify([rec], [])
+    assert len(out["notes"]) == 1 and out["exceptions"] == []
+
+
+def test_handwritten_note_carries_the_suggestion():
+    rec = {"doc_type": "internal_note", "is_handwritten": True, "debtor_name": "פוך פרנץ", "case_number": None,
+           "received_date": date(2026, 11, 19), "source_file": "IMG_8671.JPG", "page": 1,
+           "warnings": ["השם בפתק (פוך פרנץ) לא נמצא ב-עובדים.csv. אולי: דוד פרץ"]}
+    exc, = classify([rec], [])["exceptions"]
+    assert exc["rule"] == "BR-20" and exc["reason"].endswith("השם שנקרא: פוך פרנץ. אולי: דוד פרץ")
 
 
 def test_general_notice_no_action(routing):

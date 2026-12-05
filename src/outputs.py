@@ -192,6 +192,8 @@ def question(exc: dict) -> str:
         return "לאיזה תיק שייכת הודעת הביטול?"
     if rule == "BR-06":
         return "לאיזה עובד / תיק שייך הפתק?"
+    if rule == "BR-20":
+        return "פתק בכתב יד: על איזה עובד מדובר, ומה עושים עם הטענה בו?"
     if "סכום" in reason:
         return f"{name}: מה סכום החוב הנכון?"
     if rule == "BR-17":

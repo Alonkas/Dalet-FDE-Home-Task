@@ -70,4 +70,17 @@
 - **Committed:** v1.2.11 as a2ee88f.
 - **Done:** `similar_employees()` (difflib, last name ≥ 0.8) adds "אולי: <name>" to the unknown-note-name warning; `check_record(known_names=)` now takes full names.
 - **Decision:** last name only; full-name match gave false hits (תרגיל → תומר גבאי).
-- **Verified:** pytest 126/126 (7 new cases from the live misreads). No live re-run needed (no prompt change). Not committed.
+- **Verified:** pytest 126/126 (7 new cases from the live misreads). No live re-run needed (no prompt change). Committed as 1154cbd.
+
+## 2026-12-05 (clean-up for manual testing)
+- **Removed:** test_run_20261205*/ (3), output/ run files + emails + 9 review backups, .pytest_cache, __pycache__, session scratchpad.
+- **Kept:** data/ (inputs, 21 inbox files), src/, tests/, docs/, .venv, .env, output/.gitkeep, parent-folder task originals.
+- **Verified:** pytest 126/126 (run without caches). output/ = .gitkeep only.
+- **Note:** the committed November demo files in output/ show as deleted in git; restore them from git if needed. Do not commit all changes blindly, or the demo output leaves the repo.
+
+## 2026-12-05 (rule BR-20, handwritten notes) – v1.2.13
+- **Decision (user):** handwritten notes only; always an exception for Ronit, never linked by name. Typed notes keep BR-06.
+- **Done:** extraction field `is_handwritten` (plain boolean) + prompt line; review.csv column; step 2 "כתב יד" field; `classify()` BR-20 exception with the read name + "אולי" hint; question in exceptions report; PRD BR-20 row; README.
+- **Verified:** pytest 129/129. Live extract of 3 pages: note → true (name read "פרץ"), 2 printed orders → false. GUI (user's running server, read only): field shows in step 2.
+- **Incident:** while checking the GUI, a fake extract overwrote the user's own output/review.csv + extracted.json (user was testing at 15:06). review.csv restored from its automatic backup (7 rows); the user's extracted.json is lost (not used by process; redo works without it). Lesson: never write to output/ while the user may be testing — use a temp copy.
+- **Not committed.**

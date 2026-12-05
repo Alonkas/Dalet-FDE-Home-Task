@@ -162,6 +162,12 @@ def classify(records: list[dict], active_rows: list[dict], summary_rows: list[di
                                              "deduction": 0, "rule": "BR-09"})
             else:
                 exception(rec, "BR-09", f"הודעת ביטול לתיק שלא מופיע ב-עיקולים_פעילים.csv ({case or 'חסר'})")
+        elif doc_type == "internal_note" and rec.get("is_handwritten"):
+            # BR-20: a name read from handwriting is not reliable (3 live runs, 3 wrong names).
+            # Never link it to a garnishment; Ronit decides. The extract-side suggestion goes along.
+            hint = next((w.split("אולי: ", 1)[1] for w in rec.get("warnings") or [] if "אולי: " in w), None)
+            exception(rec, "BR-20", f"פתק בכתב יד: לא מעובד אוטומטית. השם שנקרא: {rec.get('debtor_name') or 'חסר'}"
+                                    + (f". אולי: {hint}" if hint else ""))
         elif doc_type == "internal_note":
             out["notes"].append({"record": rec, "rule": "BR-06", "reason": "פתק פנימי: מתעדים. הניכוי לא משתנה"})
         elif doc_type == "general_notice":

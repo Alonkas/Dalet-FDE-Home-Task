@@ -170,7 +170,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const VERSION = "1.2.12";  // bump on every change + CHANGELOG.md
+const VERSION = "1.2.13";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
@@ -181,9 +181,9 @@ const FIELDS = [
   ["debt_amount_words_text","סכום במילים (טקסט)"], ["debt_amount_words","סכום במילים (מספר)"],
   ["debt_amount_text_layer","סכום בשכבת הטקסט"], ["monthly_alimony","מזונות חודשיים"],
   ["doc_date","תאריך המסמך"], ["received_date","תאריך קבלה"], ["reply_deadline","מועד למענה"],
-  ["is_resend","משלוח חוזר"], ["addressee","נמען"], ["is_signed","חתום"], ["bureau_address","לשכה"],
+  ["is_resend","משלוח חוזר"], ["addressee","נמען"], ["is_signed","חתום"], ["is_handwritten","כתב יד"], ["bureau_address","לשכה"],
 ];
-const BOOL = new Set(["is_resend","is_signed"]);
+const BOOL = new Set(["is_resend","is_signed","is_handwritten"]);
 const DOC_TYPES = ["order","cancellation","internal_note","general_notice","summary_list","unreadable"];
 
 let rows = [], errors = {}, sel = 0, dirty = false, polling = null;
