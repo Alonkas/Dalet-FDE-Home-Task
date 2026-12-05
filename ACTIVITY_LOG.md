@@ -9,3 +9,20 @@
 - **Verified:** browser pane – sidebar + v1.2.3, auto-advance row 0→1, progress 1/3 → 3/3 with fake events, banner, chime no error. Unsaved test change discarded.
 - **Tests:** 91 pass, 16 fail. All 16 are fixture/data-state tests (output/ now holds a 2-row run; baseline was 15 on 2026-12-03). None touch the GUI.
 - **Next:** real extract run to hear the chime live; commit when asked.
+
+## 2026-12-04 (later)
+- **Goal:** make step 3 (process) clear and user-friendly.
+- **Done:** 1.2.4 – numbered sections 3.1–3.4, pre-run counts + per-row exception reasons, run-date explanation, done banner, collapsed log, grouped outputs with descriptions, markdown/CSV rendered as tables. `list_outputs()` now includes the two CSVs. Also logged the step-2 stale-banner fix.
+- **Files:** src/static/app.html, src/gui.py, CHANGELOG.md.
+- **Verified:** browser pane on a test server (port 8766): 3.1 counts, summary render, CSV tables. Did NOT click "הפעל עיבוד" (would overwrite output/).
+- **Tests:** 91 pass, 16 fail – same data-state failures as before, none GUI.
+- **Next:** restart the GUI (port 8765) to pick up the gui.py change; commit when asked.
+
+## 2026-12-05
+- **Goal:** app opens on step 1; ת.ז + יתרת החוב first in step 2 and highlighted on the scan.
+- **Decision:** highlight source = PDF text layer (exact) first, else Claude box from extraction (approximate). User chose this over text-layer-only / Claude-only.
+- **Done:** 1.2.5 – `show("extract")` at start; KEY fields first; `/scan` PNG endpoint (`gui.highlight_page`); `boxes` in extraction schema/prompt and new last column of review.csv.
+- **Files:** src/static/app.html, src/gui.py, src/extract.py, tests/test_gui.py, CHANGELOG.md, README.md, docs/PLAN_GUI.md.
+- **Verified:** browser pane – opens on step 1, v1.2.5, fields order, note "מיקום מדויק" for both rows; rendered PNGs checked (text-layer boxes on rows 001/002, Claude box on a PNG input).
+- **Tests:** on clean HEAD data 108/108 pass (incl. new highlight test). In this working copy 16 fail – the same data-state failures (data moved to `1/`), none from this change.
+- **Not verified:** a live Claude extraction returning `boxes` (needs an API run). Current rows have no `boxes`; they use the text layer.

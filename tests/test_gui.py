@@ -77,3 +77,20 @@ def test_output_path_guard(tmp_path):
     assert safe_output_path("emails/a.md", out) is not None
     assert safe_output_path("../secret.md", out) is None
     assert safe_output_path(str(tmp_path / "secret.md"), out) is None
+
+
+def test_highlight_text_layer_first_then_claude_box(tmp_path):
+    import json
+    import pymupdf
+    from src.gui import highlight_page
+    pdf = tmp_path / "a.pdf"
+    doc = pymupdf.open(); page = doc.new_page()
+    page.insert_text((72, 100), "ID 063154143  sum 15,300.00")
+    doc.save(pdf)
+    row = {"scan_path": str(pdf), "page": "1", "debtor_id": "063154143", "debt_amount": "15300.00", "boxes": ""}
+    png, found = highlight_page(row)
+    assert png.startswith(b"\x89PNG") and found == {"debtor_id": "text", "debt_amount": "text"}
+    row |= {"debt_amount": "99.00", "boxes": json.dumps({"debtor_id": None, "debt_amount": [.1, .1, .3, .2]})}
+    assert highlight_page(row)[1] == {"debtor_id": "text", "debt_amount": "claude"}
+    row["boxes"] = ""
+    assert highlight_page(row)[1]["debt_amount"] is None

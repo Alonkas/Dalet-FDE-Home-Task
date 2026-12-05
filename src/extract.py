@@ -76,6 +76,9 @@ FIELDS = {
     "has_signature_or_stamp": {"type": ["boolean", "null"]}, "has_registrar_signoff": {"type": ["boolean", "null"]},
     "bureau_address": _STR, "confidence": {"type": "number"},
     "warnings": {"type": "array", "items": {"type": "string"}},
+    "boxes": {"type": "object", "additionalProperties": False, "required": ["debtor_id", "debt_amount"],
+              "properties": {f: {"type": ["array", "null"], "items": {"type": "number"}}
+                             for f in ("debtor_id", "debt_amount")}},
 }
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["documents"],
@@ -120,6 +123,9 @@ Rules:
   the amount), hard to read, anything unusual. Every document here carries the banner
   "מסמך בדוי לצורכי תרגיל..." - ignore it and never warn about it. Do not warn that a
   signature/stamp is missing: the two fields above already record that.
+- boxes: where debtor_id and debt_amount (the digits) are written on the image, as
+  [x0, y0, x1, y1] fractions of the image width/height (0..1, top-left origin). null if the
+  value is not on the image or there is no image. Used only to highlight it for the reviewer.
 - confidence: 0..1 for the whole entry. Use null for any field that is not present."""
 
 
@@ -301,6 +307,7 @@ def check_record(raw: dict, unit: dict) -> dict:
         "is_resend": bool(raw.get("is_resend")), "addressee": raw.get("addressee"),
         "is_signed": is_signed, "bureau_address": raw.get("bureau_address"),
         "confidence": confidence, "warnings": warnings,
+        "boxes": json.dumps(raw["boxes"]) if raw.get("boxes") else None,
         "check_first": list(dict.fromkeys(flags)), "review_status": "pending", "reviewed_by": None,
     }
 
@@ -316,7 +323,7 @@ REVIEW_COLUMNS = [
     "creditor", "case_type", "debt_amount", "debt_amount_words_text", "debt_amount_words",
     "debt_amount_text_layer",
     "monthly_alimony", "doc_date", "received_date", "reply_deadline", "is_resend", "addressee",
-    "is_signed", "bureau_address", "confidence", "supersedes", "period",
+    "is_signed", "bureau_address", "confidence", "supersedes", "period", "boxes",
 ]
 
 

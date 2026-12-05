@@ -57,7 +57,11 @@
   .status-bar { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 12px; }
   .status-bar button.on { outline:2px solid var(--accent); }
   #scan { background:#e9ebee; min-width:0; }
-  #scan iframe, #scan img { width:100%; height:100%; border:0; object-fit:contain; }
+  #scan { display:flex; flex-direction:column; }
+  #scan iframe, #scan img { width:100%; flex:1; min-height:0; border:0; object-fit:contain; cursor:zoom-in; }
+  .hl-note { font-size:12px; padding:4px 10px; background:#fff8db; border-bottom:1px solid #f5d76e; }
+  .field.key { background:#fff8db; border:1px solid #f5d76e; border-radius:6px; padding:4px 6px; }
+  .field.key label { color:var(--text); font-weight:bold; }
   #scan pre { margin:0; padding:16px; height:100%; overflow:auto; white-space:pre-wrap; background:var(--card); }
   .empty { padding:24px; color:var(--muted); }
   #outs button { display:block; width:100%; text-align:right; margin-bottom:4px; }
@@ -78,6 +82,25 @@
                  font-weight:bold; margin-top:12px; animation:pop .6s ease-out; }
   @keyframes pop { 0% { transform:scale(.9); opacity:0; } 60% { transform:scale(1.03); opacity:1; } 100% { transform:scale(1); } }
   .ver { font-size:11px; font-weight:normal; color:var(--muted); }
+  /* process */
+  #process.on { overflow:auto; }
+  #process h3 { font-size:14px; margin:18px 0 6px; }
+  .hint { color:var(--muted); margin:0 0 6px; font-size:13px; }
+  .stat { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .stat div { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:8px 14px; }
+  .stat b { font-size:20px; display:block; }
+  .stat .ok b { color:var(--ok); } .stat .bad b { color:var(--bad); }
+  #outs h4 { margin:10px 0 4px; font-size:12px; color:var(--muted); font-weight:normal; }
+  #outs button small { display:block; color:var(--muted); font-size:11px; }
+  #outs button.on { background:#e8efff; border-color:var(--accent); }
+  .md { white-space:normal; overflow:auto; }
+  .md h1 { font-size:18px; margin:0 0 8px; } .md h2 { font-size:15px; margin:16px 0 6px; }
+  .md p { margin:4px 0; } .md hr { border:0; border-top:1px solid var(--line); }
+  .md .warn { background:#fef3f2; border:1px solid #fecdca; color:var(--bad); padding:6px 10px; border-radius:6px; margin:6px 0; }
+  .md code { background:var(--bg); padding:0 4px; border-radius:3px; }
+  .md table.t { margin:6px 0; }
+  #out-view { min-width:0; max-height:75vh; }
+  #out-view.csv td, #out-view.csv th { white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -122,30 +145,37 @@
   </section>
 
   <section id="process"><div class="pad">
-    <h2>שלב 3 – עיבוד השורות שאושרו</h2>
-    <p>השורות שאושרו עוברות לחישוב, לקבצי ה-CSV ולטיוטות המייל. שורות שלא אושרו נכנסות לרשימת החריגים.</p>
-    <div class="row-flex" style="max-width:520px">
-      <label style="white-space:nowrap">תאריך הריצה</label>
-      <input id="today" type="date">
-      <button id="run-process" class="primary" style="white-space:nowrap">הפעל עיבוד</button>
-    </div>
+    <h2>שלב 3 – עיבוד: חישוב הניכויים והפקת הקבצים</h2>
+    <p>המערכת לוקחת את השורות שאישרתם בשלב 2, מפעילה את כללי הנוהל ומפיקה: סיכום ריצה, דוח חריגים, טיוטות תשובה ללשכות וקבצי CSV מעודכנים.
+       <b>שום דבר לא נשלח אוטומטית</b> – את הטיוטות בודקים ושולחים ידנית.</p>
+    <h3>3.1 · מה ייכנס לעיבוד</h3>
+    <div id="proc-status"></div>
+    <h3>3.2 · תאריך הריצה</h3>
+    <p class="hint">לפי התאריך הזה המערכת קובעת אילו מועדי תשובה דחופים או באיחור, ומאיזה חודש מתחיל הניכוי. בדרך כלל משאירים את היום.</p>
+    <input id="today" type="date" style="max-width:200px">
+    <h3>3.3 · הפעלה</h3>
+    <button id="run-process" class="primary">▶ הפעל עיבוד</button>
     <div id="process-msg" class="msg"></div>
-    <pre id="process-log" class="log" hidden style="height:auto;max-height:20vh"></pre>
+    <div id="process-done"></div>
+    <details id="process-log-box" hidden><summary>יומן מלא</summary><pre id="process-log" class="log" style="height:auto;max-height:30vh"></pre></details>
+    <h3>3.4 · התוצאות <span id="out-date" class="ver"></span></h3>
     <div class="grid2">
       <div id="outs"></div>
-      <pre id="out-view" class="doc" hidden></pre>
+      <div id="out-view" class="doc md" hidden></div>
     </div>
   </div></section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const VERSION = "1.2.3";  // bump on every change + CHANGELOG.md
+const VERSION = "1.2.5";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
+const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
 const FIELDS = [
-  ["doc_type","סוג מסמך"], ["case_number","מספר תיק"], ["debtor_name","שם החייב"], ["debtor_id","ת.ז. חייב"],
-  ["creditor","זוכה"], ["case_type","סוג תיק"], ["debt_amount","סכום החוב (ספרות)"],
+  ["debtor_id","ת.ז. חייב"], ["debt_amount","יתרת החוב (ספרות)"],
+  ["doc_type","סוג מסמך"], ["case_number","מספר תיק"], ["debtor_name","שם החייב"],
+  ["creditor","זוכה"], ["case_type","סוג תיק"],
   ["debt_amount_words_text","סכום במילים (טקסט)"], ["debt_amount_words","סכום במילים (מספר)"],
   ["debt_amount_text_layer","סכום בשכבת הטקסט"], ["monthly_alimony","מזונות חודשיים"],
   ["doc_date","תאריך המסמך"], ["received_date","תאריך קבלה"], ["reply_deadline","מועד למענה"],
@@ -178,7 +208,7 @@ function msg(id, text, bad = false) { $(id).textContent = text; $(id).className 
 function show(tab) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === tab));
-  if (tab === "process") loadOutputs();
+  if (tab === "process") { renderProcStatus(); loadOutputs(); }
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.tab));
 
@@ -240,7 +270,7 @@ function renderRow() {
       if (!r.status || r.status === "approved") { r.status = "corrected"; r.reviewed_by = $("reviewer").value.trim(); renderList(); }
       setDirty(true);
     };
-    parts.push(el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") }, el("label", {}, label), input));
+    parts.push(el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") + (KEY.has(name) ? " key" : "") }, el("label", {}, label), input));
   }
   parts.push(el("datalist", { id:"doc-types" }, ...DOC_TYPES.map(v => el("option", { value:v }))));
   const note = el("input", { placeholder:"הערה (למשל מה לבדוק בחילוץ מחדש)" });
@@ -252,15 +282,26 @@ function renderRow() {
 function renderScan(r) {
   const scan = $("scan"), ext = (r.scan_path.split(".").pop() || "").toLowerCase(), src = `/file?row=${encodeURIComponent(r.row_id)}`;
   if (!r.scan_path) return scan.replaceChildren(el("div", { class:"empty" }, "אין קובץ סרוק לשורה זו"));
-  if (ext === "pdf") return scan.replaceChildren(el("iframe", { src:`${src}#page=${r.page}&view=FitH`, title:"scan" }));
-  if (["png", "jpg", "jpeg"].includes(ext)) return scan.replaceChildren(el("img", { src, alt:r.source_file }));
+  if (["pdf", "png", "jpg", "jpeg"].includes(ext)) {  // server draws the ת.ז / יתרת החוב boxes on the page
+    const note = el("div", { class:"hl-note" }, "טוען…"), img = el("img", { alt:r.source_file, title:"לחצו לפתיחת הקובץ המקורי" });
+    img.onclick = () => window.open(ext === "pdf" ? `${src}#page=${r.page}` : src);
+    scan.replaceChildren(note, img);
+    fetch(`/scan?row=${encodeURIComponent(r.row_id)}`).then(async x => {
+      if (!x.ok) return note.textContent = "הקובץ לא נמצא";
+      const how = JSON.parse(x.headers.get("X-Highlight") || "{}"), names = { debtor_id:"ת.ז", debt_amount:"יתרת החוב" };
+      img.src = URL.createObjectURL(await x.blob());
+      note.textContent = "מסומן בצהוב: " + Object.entries(names).map(([f, n]) =>
+        `${n} – ${{ text:"מיקום מדויק", claude:"מיקום משוער" }[how[f]] || "לא נמצא בעמוד"}`).join(" · ");
+    });
+    return;
+  }
   const pre = el("pre", {}, "טוען…"); scan.replaceChildren(pre);
   fetch(src).then(x => x.ok ? x.text() : "הקובץ לא נמצא").then(t => pre.textContent = t);
 }
 async function save() {
   try {
     const data = await api("/api/review", { rows });
-    errors = data.errors; setDirty(false); renderList(); renderRow();
+    errors = data.errors; setDirty(false); renderList(); renderRow(); renderProcStatus();
     const bad = rows.filter(isError).length;
     $("counter").textContent += bad ? ` · ${bad} שורות יהפכו לחריגים` : " · נשמר";
     return true;
@@ -287,14 +328,19 @@ function poll() {
     const j = await api("/api/job");
     const proc = j.kind === "process", log = $(proc ? "process-log" : "extract-log");
     log.textContent = j.lines.filter(l => !l.startsWith("@")).join("\n"); log.scrollTop = log.scrollHeight;
-    if (proc) log.hidden = false; else { $("extract-log-box").hidden = false; renderSteps(j.lines); }
+    $(proc ? "process-log-box" : "extract-log-box").hidden = false;
+    if (!proc) renderSteps(j.lines);
     const target = proc ? "process-msg" : "extract-msg";
-    if (j.running) { msg(target, "רץ…"); return; }
+    if (j.running) { msg(target, proc ? "⏳ מחשב ומפיק קבצים…" : "רץ…"); return; }
     clearInterval(polling); setBusy(false);
     if (j.code === 0) {
-      msg(target, proc ? "העיבוד הסתיים. הקבצים מוצגים למטה." : "החילוץ הסתיים.");
-      if (proc) loadOutputs(); else { chime(); await loadReview(); }
-    } else msg(target, `נכשל (קוד ${j.code}). פרטים ביומן.`, true);
+      msg(target, proc ? "" : "החילוץ הסתיים.");
+      chime();
+      if (proc) {
+        $("process-done").replaceChildren(el("div", { class:"done-banner" }, "✓ העיבוד הסתיים – הקבצים מוכנים בסעיף 3.4 למטה"));
+        $("out-view").hidden = true; loadOutputs();
+      } else await loadReview();
+    } else msg(target, `נכשל (קוד ${j.code}). הפרטים ב"יומן מלא".`, true);
   }, 1000);
 }
 $("pick").onclick = async () => {
@@ -311,10 +357,34 @@ $("run-extract").onclick = () => {
 };
 $("run-redo").onclick = () => { show("extract"); startJob("/api/extract", { redo:true }); };
 $("run-process").onclick = () => {
-  const pending = rows.filter(r => !r.status).length;
-  if (pending && !confirm(`${pending} שורות עדיין לא אושרו ויעברו לרשימת החריגים. להמשיך?`)) return;
+  const out = rows.filter(r => excReason(r)).length;
+  if (out && !confirm(`${out} שורות לא ייכנסו לחישוב ויופיעו בדוח החריגים. להמשיך?`)) return;
+  $("process-done").replaceChildren();
   startJob("/api/process", { today:$("today").value });
 };
+
+// ---- Step 3: what goes in, before the run
+function excReason(r) {  // why a row will NOT be calculated; "" = it will
+  if (!r.status) return "עדיין לא אושר";
+  if (r.status === "unclear") return "סומן 'לא ברור'";
+  if (r.status === "re_extract") return "ממתין לחילוץ מחדש";
+  return errors[r.row_id] || "";
+}
+function renderProcStatus() {
+  const box = $("proc-status");
+  if (!rows.length) return box.replaceChildren(el("div", { class:"msg bad" }, "אין עדיין טבלת אישור. התחילו בשלב 1."));
+  const exc = rows.filter(excReason), ok = rows.length - exc.length;
+  const parts = [el("div", { class:"stat" },
+    el("div", { class:"ok" }, el("b", {}, ok), "שורות ייכנסו לחישוב"),
+    el("div", { class: exc.length ? "bad" : "" }, el("b", {}, exc.length), "שורות יעברו לדוח החריגים"))];
+  if (exc.length) {
+    parts.push(table(["שורה", "מסמך", "למה לא ייכנס"], exc.map(r => [r.row_id, r.debtor_name || r.doc_type || r.source_file, excReason(r)]), "res"));
+    parts.push(el("p", { class:"hint" }, "רוצים שהן ייכנסו? חזרו לשלב 2, אשרו או תקנו אותן ושמרו. ",
+      el("button", { onclick:() => show("review") }, "חזרה לשלב 2")));
+  }
+  if (dirty) parts.push(el("p", { class:"hint" }, "יש שינויים שלא נשמרו – הם יישמרו אוטומטית לפני העיבוד."));
+  box.replaceChildren(...parts);
+}
 
 function chime() {  // short two-note sound, no audio file needed
   try {
@@ -374,21 +444,75 @@ function renderSteps(lines) {
 }
 
 // ---- outputs
+const OUT_INFO = {
+  "summary.md": ["📋 סיכום הריצה", "מה חושב, כמה טיוטות, יתרות אחרי הריצה"],
+  "exceptions.md": ["⚠ דוח חריגים", "מה דורש טיפול ידני + שאלות פתוחות"],
+  "עיקולים_פעילים.csv": ["📄 עיקולים_פעילים.csv", "רשימת העיקולים המעודכנת"],
+  "עובדים.csv": ["📄 עובדים.csv", "העובדים + הניכוי החודשי שלהם"],
+};
 async function loadOutputs() {
   const names = await api("/api/outputs"), box = $("outs");
-  box.replaceChildren(...names.map(n => el("button", { onclick:() => viewOutput(n) }, n.startsWith("emails/") ? "✉ " + n.slice(7) : n)));
-  if (names.length && $("out-view").hidden) viewOutput(names[0]);
+  if (!names.length) { $("out-date").textContent = ""; return box.replaceChildren(el("div", { class:"msg" }, "עוד לא הייתה ריצה. לחצו \"הפעל עיבוד\".")); }
+  const btn = n => el("button", { "data-name":n, onclick:() => viewOutput(n) }, ...(n.startsWith("emails/")
+    ? ["✉ תיק " + n.slice(7, -3)] : [OUT_INFO[n]?.[0] || n, el("small", {}, OUT_INFO[n]?.[1] || "")]));
+  const mails = names.filter(n => n.startsWith("emails/")), csvs = names.filter(n => n.endsWith(".csv"));
+  box.replaceChildren(el("h4", {}, "דוחות"), ...names.filter(n => n.endsWith(".md") && !n.startsWith("emails/")).map(btn),
+    el("h4", {}, `טיוטות תשובה ללשכה (${mails.length}) – לבדוק ולשלוח ידנית`), ...(mails.length ? mails.map(btn) : [el("div", { class:"msg" }, "אין")]),
+    ...(csvs.length ? [el("h4", {}, "קבצי נתונים מעודכנים"), ...csvs.map(btn)] : []));
+  if ($("out-view").hidden) viewOutput(names[0]);
 }
 async function viewOutput(name) {
-  const r = await fetch("/output?name=" + encodeURIComponent(name));
-  $("out-view").hidden = false; $("out-view").textContent = r.ok ? await r.text() : "הקובץ לא נמצא";
+  document.querySelectorAll("#outs button").forEach(b => b.classList.toggle("on", b.dataset.name === name));
+  const r = await fetch("/output?name=" + encodeURIComponent(name)), view = $("out-view");
+  view.hidden = false; view.classList.toggle("csv", name.endsWith(".csv"));
+  if (!r.ok) return view.replaceChildren("הקובץ לא נמצא");
+  const text = (await r.text()).replace(/^﻿/, "");
+  if (name === "summary.md") $("out-date").textContent = "· " + (text.match(/תאריך ריצה: ([\d.]+)/)?.[0] || "");
+  if (name.endsWith(".csv")) { const [head, ...body] = csv(text); return view.replaceChildren(table(head, body)); }
+  view.replaceChildren(...md(text));
+}
+function csv(text) {  // RFC-4180-ish: quotes, "" escapes, commas/newlines inside quotes
+  const out = [[""]]; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], row = out.at(-1);
+    if (q) { if (c === '"' && text[i + 1] === '"') { row[row.length - 1] += c; i++; } else if (c === '"') q = false; else row[row.length - 1] += c; }
+    else if (c === '"') q = true; else if (c === ",") row.push(""); else if (c === "\n") out.push([""]); else if (c !== "\r") row[row.length - 1] += c;
+  }
+  return out.filter(r => r.join(""));
+}
+// ponytail: tiny markdown subset (#, |table|, >, -, 1., ---, **b**, `code`) – only what outputs.py writes
+function inline(s) {
+  const out = [], re = /\*\*(.+?)\*\*|`(.+?)`/g; let i = 0, m;
+  while ((m = re.exec(s))) { out.push(s.slice(i, m.index), m[1] != null ? el("b", {}, m[1]) : el("code", { dir:"auto" }, m[2])); i = re.lastIndex; }
+  out.push(s.slice(i)); return out;
+}
+function md(text) {
+  const lines = text.split(/\r?\n/), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trimEnd(), h = l.match(/^(#{1,3}) (.*)/), li = l.match(/^(?:- |\d+\. )(.*)/);
+    if (l.startsWith("|")) {
+      const t = []; while (i < lines.length && lines[i].startsWith("|")) t.push(lines[i++].trim().slice(1, -1).split("|").map(c => c.trim()));
+      i--; const [head, , ...body] = t;
+      out.push(el("table", { class:"t" }, el("thead", {}, el("tr", {}, ...head.map(c => el("th", {}, ...inline(c))))),
+        el("tbody", {}, ...body.map(r => el("tr", {}, ...r.map(c => el("td", {}, ...inline(c))))))));
+    } else if (h) out.push(el("h" + h[1].length, {}, ...inline(h[2])));
+    else if (l.startsWith(">")) out.push(el("div", { class:"warn" }, ...inline(l.replace(/^>\s*/, ""))));
+    else if (li) {
+      const tag = /^\d/.test(l) ? "ol" : "ul", last = out.at(-1);
+      const list = last?.tagName === tag.toUpperCase() ? last : (out.push(el(tag)), out.at(-1));
+      list.append(el("li", {}, ...inline(li[1])));
+    } else if (l === "---") out.push(el("hr"));
+    else if (/^_.*_$/.test(l)) out.push(el("p", {}, el("i", {}, l.slice(1, -1))));
+    else if (l) out.push(el("p", {}, ...inline(l)));
+  }
+  return out;
 }
 
 // ---- start
 $("today").value = new Date().toLocaleDateString("sv-SE");
 (async () => {
   await loadReview();
-  show(rows.length ? "review" : "extract");
+  show("extract");
   if ((await api("/api/job")).running) poll();
 })();
 </script>

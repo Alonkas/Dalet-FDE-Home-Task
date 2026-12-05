@@ -3,6 +3,26 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.5] – 2026-12-05
+### Changed
+- The app always opens on step 1 (חילוץ), also when a review table already exists.
+- Step 2: ת.ז and יתרת החוב are the first two fields, on a yellow background.
+- Step 2: the scan pane shows the page with ת.ז and יתרת החוב boxed in yellow. A line above it says per field: מיקום מדויק (found in the PDF text layer), מיקום משוער (box Claude gave at extraction) or לא נמצא בעמוד. Click the page to open the original file.
+### Added
+- Extraction: Claude also returns `boxes` (rough position of debtor_id and debt_amount, 0..1 fractions). New last column `boxes` in `review.csv` (not editable). Old review files without it still load.
+- `GET /scan?row=ID`: the row's page as PNG with the boxes drawn (pymupdf); header `X-Highlight` says the source per field.
+
+## [1.2.4] – 2026-12-04
+### Changed
+- Step 3 (process) redesigned in numbered sections like step 1:
+  - 3.1 shows, before the run, how many rows will be calculated and how many go to the exceptions report, with the reason per row and a "back to step 2" button.
+  - 3.2 explains what the run date controls (urgent/overdue, start month).
+  - 3.3 run button; a green done banner and sound at the end; the raw log moved into a collapsed "יומן מלא".
+  - 3.4 outputs grouped (reports / reply drafts / data files) with a one-line description each. Markdown reports render as formatted tables, CSVs as tables.
+- `/api/outputs` now also lists `עיקולים_פעילים.csv` and `עובדים.csv`.
+### Fixed
+- Step 2: the red "will become an exception" banner no longer stays on a row after you set its status or edit a field (it came from the last saved file; Save rechecks).
+
 ## [1.2.3] – 2026-12-04
 ### Changed
 - Step 2 (review): after you click a status button (מאושר / תוקן / לא ברור / חילוץ מחדש), the page jumps to the next row below. On the last row it stays. Editing a field does not jump.

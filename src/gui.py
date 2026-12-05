@@ -8,9 +8,12 @@ import sys
 import threading
 import webbrowser
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+import pymupdf
 
 from .cli import PERIOD_RE
 from .extract import REVIEW_COLUMNS, load_review, read_review, write_review
@@ -21,7 +24,7 @@ PAGE = Path(__file__).resolve().parent / "static" / "app.html"
 PORT = 8765
 STATUSES = {"", "approved", "corrected", "unclear", "re_extract"}
 EDITABLE = set(REVIEW_COLUMNS) - {"row_id", "source_file", "page", "scan_path", "check_first",
-                                  "confidence", "supersedes", "period"}  # scan_path fixed: /file serves it
+                                  "confidence", "supersedes", "period", "boxes"}  # scan_path fixed: /file serves it
 TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
          ".csv": "text/plain; charset=utf-8"}
@@ -60,6 +63,44 @@ def scan_for_row(row_id: str, path) -> Path | None:
     return None
 
 
+HIGHLIGHT = ("debtor_id", "debt_amount")  # the two values the reviewer must check first
+
+
+def _needles(field: str, value: str) -> list[str]:
+    """How a stored value may be written on the page, longest first."""
+    if not value:
+        return []
+    if field == "debtor_id":
+        return list(dict.fromkeys([value, f"{value[:-1]}-{value[-1]}", value.lstrip("0")]))
+    try:
+        d = Decimal(value)
+    except InvalidOperation:
+        return [value]
+    forms = [f"{d:,.2f}", f"{d:.2f}"] + ([f"{d:,.0f}", f"{d:.0f}"] if d == d.to_integral() else [])
+    return sorted(dict.fromkeys(forms), key=len, reverse=True)
+
+
+def highlight_page(row: dict) -> tuple[bytes, dict]:
+    """The row's page as PNG with ת.ז and the debt amount boxed in yellow.
+    Box source per field: exact match in the PDF text layer, else Claude's rough box, else none."""
+    doc = pymupdf.open(row["scan_path"])
+    if not doc.is_pdf:  # image -> 1-page PDF, so drawing works the same way
+        doc = pymupdf.open("pdf", doc.convert_to_pdf())
+    page = doc[min(int(row["page"] or 1), len(doc)) - 1]
+    claude = json.loads(row.get("boxes") or "{}")
+    found = {}
+    for field in HIGHLIGHT:
+        rects = next((r for n in _needles(field, row[field]) if (r := page.search_for(n))), [])
+        found[field] = "text" if rects else None
+        if not rects and claude.get(field) and len(claude[field]) == 4:
+            x0, y0, x1, y1 = claude[field]
+            w, h = page.rect.width, page.rect.height
+            rects, found[field] = [pymupdf.Rect(x0 * w, y0 * h, x1 * w, y1 * h)], "claude"
+        for r in rects:
+            page.draw_rect(r + (-3, -3, 3, 3), color=(0.95, 0.6, 0), fill=(1, 0.9, 0), fill_opacity=0.35, width=2)
+    return page.get_pixmap(dpi=150).tobytes("png"), found
+
+
 def safe_output_path(name: str, out=OUT) -> Path | None:
     """A report file under output/ (.md / .csv); anything outside output/ -> None."""
     base = Path(out).resolve()
@@ -72,7 +113,8 @@ def safe_output_path(name: str, out=OUT) -> Path | None:
 def list_outputs(out=OUT) -> list[str]:
     out = Path(out)
     names = [n for n in ("summary.md", "exceptions.md") if (out / n).is_file()]
-    return names + sorted(f"emails/{p.name}" for p in (out / "emails").glob("*.md"))
+    csvs = [n for n in ("עיקולים_פעילים.csv", "עובדים.csv") if (out / n).is_file()]
+    return names + sorted(f"emails/{p.name}" for p in (out / "emails").glob("*.md")) + csvs
 
 
 # --- one background job at a time (extract / redo / process) ------------------------------
@@ -117,13 +159,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep the console for the job output
         pass
 
-    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -154,6 +198,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, list_outputs())
         if url.path == "/file":
             return self._file(scan_for_row(q.get("row", ""), review) if review.exists() else None)
+        if url.path == "/scan":  # page image with the key fields highlighted
+            row = next((r for r in read_review(review) if r["row_id"] == q.get("row")), None) if review.exists() else None
+            if not row or not scan_for_row(row["row_id"], review):
+                return self._file(None)
+            png, found = highlight_page(row)
+            return self._send(200, png, "image/png", {"X-Highlight": json.dumps(found)})
         if url.path == "/output":
             return self._file(safe_output_path(q.get("name", "")))
         self._send(404, {"error": "not found"})
