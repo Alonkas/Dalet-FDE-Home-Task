@@ -287,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    url = f"http://127.0.0.1:{PORT}/"
+    url = f"http://127.0.0.1:{PORT}/" + ("wizard" if "--wizard" in sys.argv[1:] else "")  # The-Wizard.bat
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)  # localhost only
     except OSError:

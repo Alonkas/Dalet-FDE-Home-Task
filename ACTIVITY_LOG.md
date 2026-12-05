@@ -93,3 +93,20 @@
 - **Bug found + fixed:** Enter on the name screen also clicked the auto-focused folder button (opened the native dialog). Fix: preventDefault, no auto-focus.
 - **Not verified:** a live Claude extraction from the wizard (API cost – ask first); the real folder dialog from the wizard.
 - **Not committed.** `.claude/launch.json` is local only (test server config).
+
+## 2026-12-05 (The-Wizard.bat) – v1.3.1
+- **Pushed:** v1.3.0 (a80d973) as new remote branch origin/The-Wizard (user said "push").
+- **Done:** `The-Wizard.bat` = `call run.bat --wizard` (reuses all checks + install prompts); `gui.main()` opens `/wizard` with `--wizard`; `run.bat` passes `%*` to `src.gui`. CHANGELOG 1.3.1, README.
+- **Verified:** URL with/without `--wizard` (port-busy path, nothing started); `The-Wizard.bat` in this worktree: Python 3.13 found → ".venv missing, create?" → N → "Stopped", nothing installed.
+- **Not verified:** the Y path (creating .venv + pip install) and the real launch – the worktree has no .venv/.env yet.
+- **Not committed.**
+
+## 2026-12-05 (wizard: name on top) – v1.3.2
+- **Done:** wizard review shows `debtor_name` with ID and amount in the top yellow section (`TOP` list in wizard.html; shared `KEY` unchanged, so the classic page and the scan highlights stay the same).
+- **Verified:** browser pane, test server + fake extract: top = שם החייב / ת.ז / יתרת החוב; name no longer under "שדות נוספים".
+- **Not committed.**
+
+## 2026-12-05 (release) – v2.0.1
+- **Done:** version 2.0.1 (wizard release, collects 1.3.0–1.3.2); CHANGELOG entry.
+- **Commit scope:** code + docs only. Not committed: `.env` (git-ignored, API key), `.claude/launch.json` (local test config), and the user's own test-run changes in `output/` and `data/.../1/`.
+- **Pushed:** origin/The-Wizard (user said "push").

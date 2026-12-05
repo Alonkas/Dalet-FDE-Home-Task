@@ -68,7 +68,7 @@ rem ---- 6. GUI: extract -> review -> process in the browser -------------------
 rem The CLI still works on its own: python -m src.cli extract / process (see README).
 :gui
 echo.
-"%VPY%" -m src.gui
+"%VPY%" -m src.gui %*
 goto end
 
 :fail

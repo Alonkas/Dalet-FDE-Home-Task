@@ -3,6 +3,19 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.1] – 2026-12-05
+### Release
+- **Wizard release.** Two ways to run the month: the classic tabbed page (`run.bat`, `/`) and the new wizard (`The-Wizard.bat`, `/wizard`) – one screen at a time, every decision saved at once, re-extraction and processing start by themselves. Same rules, same files, same `review.csv`. Collects 1.3.0–1.3.2 below; no functional change beyond them.
+
+## [1.3.2] – 2026-12-05
+### Changed
+- Wizard review screen: the debtor's name is shown large on top with the ID and the amount (name, ID, amount), not under "שדות נוספים". Classic page unchanged.
+
+## [1.3.1] – 2026-12-05
+### Added
+- `The-Wizard.bat`: the same checks as `run.bat` (Python 3.13, `.venv`, packages, `.env`, API key; asks before each install), then opens the wizard. It calls `run.bat --wizard`, so the checks live in one place.
+- `python -m src.gui --wizard` opens `/wizard` instead of the classic page; `run.bat` passes its arguments to the GUI.
+
 ## [1.3.0] – 2026-12-05
 ### Added
 - **Wizard mode** (`/wizard`, link "מצב אשף" in the classic page). The same run, one screen at a time, with no Next or Save buttons: reviewer name (once) → month + folder → live extraction progress → one document per screen (scan + ID and amount on top, flagged fields shown, the rest under "שדות נוספים"; "check first" rows first; "הקודם" goes back) → re-extraction of `re_extract` rows and review of only the new rows → processing → results (counts, exceptions with reasons, outputs viewer).

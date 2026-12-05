@@ -76,6 +76,7 @@
   .key { background:var(--hl); border:1px solid var(--hl-line); border-radius:8px; padding:6px 10px; margin-bottom:8px; }
   .key label { display:block; font-size:12px; font-weight:bold; color:var(--warn); }
   .key input { font-size:22px; font-variant-numeric:tabular-nums; border:0; background:transparent; padding:2px 0; direction:ltr; text-align:right; }
+  .key.name input { direction:rtl; font-variant-numeric:normal; }  /* Hebrew name, not a number */
   .key.flagged { border-color:var(--bad); } .key.flagged label { color:var(--bad); }
   .statuses { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
   .statuses button { padding:12px 0; font-size:15px; }
@@ -292,6 +293,7 @@ function fieldInput(r, name) {
   return input;
 }
 function markStatus(r) { document.querySelectorAll(".statuses button").forEach(b => b.classList.toggle("on", b.dataset.s === r.status)); }
+const TOP = ["debtor_name", ...KEY];  // shown large on top: name, ID, amount
 function renderDoc() {
   const r = rows[queue[qi]], flagged = new Set(r.check_first.split(" | ").filter(Boolean));
   const parts = [
@@ -300,13 +302,13 @@ function renderDoc() {
     el("div", { class:"meta" }, `#${r.row_id} · ${r.source_file} p${r.page} · confidence ${r.confidence}` + (r.supersedes ? ` · replaces #${r.supersedes}` : "")),
   ];
   if (r.warnings) parts.push(el("div", { class:"warn" }, "⚠ " + r.warnings));
-  for (const name of KEY) parts.push(el("div", { class:"key" + (flagged.has(name) ? " flagged" : "") },
+  for (const name of TOP) parts.push(el("div", { class:"key" + (name === "debtor_name" ? " name" : "") + (flagged.has(name) ? " flagged" : "") },
     el("label", {}, FIELDS.find(f => f[0] === name)[1]), fieldInput(r, name)));
   parts.push(el("div", { class:"statuses" }, ...Object.entries(STATUS).map(([k, v]) =>
     el("button", { "data-s":k, class:k, onclick:() => decide(k) }, { approved:"✓ ", corrected:"✎ ", unclear:"? ", re_extract:"↻ " }[k] + v))));
   parts.push(el("div", { id:"saved" }));
   const field = ([name, label]) => el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") }, el("label", {}, label), fieldInput(r, name));
-  const rest = FIELDS.filter(([n]) => !KEY.has(n));
+  const rest = FIELDS.filter(([n]) => !TOP.includes(n));
   parts.push(...rest.filter(([n]) => flagged.has(n)).map(field));
   const note = el("input", { placeholder:"הערה (למשל מה לבדוק בחילוץ מחדש)" });
   note.value = r.note; note.oninput = () => { r.note = note.value; saveSoon(); };
