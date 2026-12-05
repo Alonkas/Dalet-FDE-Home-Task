@@ -37,3 +37,7 @@
 ## 2026-12-05 (open buttons)
 - **Done:** 1.2.7 – open buttons in step 1.5 and step 3.4; `POST /api/open` + `open_target()` guard (os.startfile, Windows only).
 - **Verified:** browser pane – buttons render in 1.5 (fake events) and 3.4; `../README.md` → 404; real open of output/ worked in Explorer. Test `test_open_target_only_inside_output` passes.
+
+## 2026-12-05 (save button)
+- **Done:** 1.2.8 – save button under the step menu, green (`button.save`), counter + reviewer below it; unused `.spacer` removed.
+- **Verified:** browser pane – order and color OK, enabled state shown.

@@ -3,6 +3,10 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.8] – 2026-12-05
+### Changed
+- Sidebar: the save button ("💾 שמור אישורים") moved up, right under the three step buttons, in green so it is not mixed up with them. The approval counter and the reviewer name follow it.
+
 ## [1.2.7] – 2026-12-05
 ### Added
 - "Open" buttons for saved files, in the default Windows app (Excel / editor / Explorer):

@@ -16,9 +16,9 @@
   .tab { border:1px solid var(--line); background:var(--bg); padding:8px 12px; border-radius:6px; cursor:pointer; font:inherit; text-align:right; }
   header .who { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
   .tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .spacer { flex:1; }
   button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--line); background:var(--card); padding:6px 12px; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.save { background:var(--ok); color:#fff; border-color:var(--ok); padding:8px 12px; font-weight:bold; }
   button:disabled { opacity:.5; cursor:default; }
   input, select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:4px; width:100%; }
   main { flex:1; min-width:0; height:100vh; }
@@ -113,10 +113,9 @@
     <button class="tab" data-tab="review">2 · אישור</button>
     <button class="tab" data-tab="process">3 · עיבוד</button>
   </nav>
-  <span class="spacer"></span>
-  <span id="counter" class="msg"></span>
+  <button id="save" class="save" disabled>💾 שמור אישורים</button>
+  <span id="counter" class="msg" style="margin-top:0"></span>
   <label class="who">שם המאשר/ת <input id="reviewer" placeholder="למשל: רונית"></label>
-  <button id="save" class="primary" disabled>שמור</button>
 </header>
 
 <main>
@@ -170,7 +169,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const VERSION = "1.2.7";  // bump on every change + CHANGELOG.md
+const VERSION = "1.2.8";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
