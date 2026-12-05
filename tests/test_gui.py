@@ -94,3 +94,15 @@ def test_highlight_text_layer_first_then_claude_box(tmp_path):
     assert highlight_page(row)[1] == {"debtor_id": "text", "debt_amount": "claude"}
     row["boxes"] = ""
     assert highlight_page(row)[1]["debt_amount"] is None
+
+
+def test_open_target_only_inside_output(tmp_path):
+    from src.gui import open_target
+    (tmp_path / "emails").mkdir()
+    (tmp_path / "review.csv").write_text("x")
+    (tmp_path.parent / "secret.csv").write_text("x")
+    assert open_target("", tmp_path) == tmp_path
+    assert open_target("emails", tmp_path) == tmp_path / "emails"
+    assert open_target("review.csv", tmp_path) == (tmp_path / "review.csv").resolve()
+    assert open_target("../secret.csv", tmp_path) is None
+    assert open_target("missing.csv", tmp_path) is None

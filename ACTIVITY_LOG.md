@@ -33,3 +33,7 @@
 - **Fix (1.2.6):** plain arrays, `[]` when not visible. New `test_schema_within_api_union_limit`.
 - **Verified:** one live `claude_extract` on scan_20261102_0931.pdf → order, ID + amount + boxes; Claude boxes rendered on the page land on the right values (slightly off). Nothing written to output/.
 - **Note:** the failed run replaced review.csv; the previous one is `output/review_20261205_092502.csv`. Re-run step 1.
+
+## 2026-12-05 (open buttons)
+- **Done:** 1.2.7 – open buttons in step 1.5 and step 3.4; `POST /api/open` + `open_target()` guard (os.startfile, Windows only).
+- **Verified:** browser pane – buttons render in 1.5 (fake events) and 3.4; `../README.md` → 404; real open of output/ worked in Explorer. Test `test_open_target_only_inside_output` passes.

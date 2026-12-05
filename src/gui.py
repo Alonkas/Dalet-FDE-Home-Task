@@ -110,6 +110,15 @@ def safe_output_path(name: str, out=OUT) -> Path | None:
     return None
 
 
+def open_target(name: str, out=OUT) -> Path | None:
+    """What the "open" buttons may open: output/ itself, output/emails/, or one report file."""
+    out = Path(out)
+    if name in ("", "emails"):
+        p = out / name
+        return p if p.is_dir() else None
+    return safe_output_path(name, out)
+
+
 def list_outputs(out=OUT) -> list[str]:
     out = Path(out)
     names = [n for n in ("summary.md", "exceptions.md") if (out / n).is_file()]
@@ -227,6 +236,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"folder": _ask_inbox()})
             finally:
                 DIALOG.release()
+
+        if path == "/api/open":  # opens in the default Windows app (Excel, editor, Explorer)
+            target = open_target(str(body.get("name", "")))
+            if target is None:
+                return self._send(404, {"error": "הקובץ לא נמצא"})
+            os.startfile(target)
+            return self._send(200, {"opened": str(target)})
 
         if path == "/api/review":
             if JOB.running():

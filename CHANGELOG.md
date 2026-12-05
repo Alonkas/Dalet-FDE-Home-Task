@@ -3,6 +3,13 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.7] – 2026-12-05
+### Added
+- "Open" buttons for saved files, in the default Windows app (Excel / editor / Explorer):
+  - Step 1.5: 📂 פתח את הקובץ (review.csv) and 📁 פתח את התיקייה (output/).
+  - Step 3.4: 📂 פתח את הקובץ above the file being viewed (reports, email drafts, CSVs), 📁 פתח את תיקיית הפלט, and 📁 פתח את תיקיית הטיוטות under the drafts.
+- `POST /api/open {name}`: opens only output/, output/emails/ or a .md/.csv under output/ (same guard as `/output`).
+
 ## [1.2.6] – 2026-12-05
 ### Fixed
 - Extraction failed on every page (all rows "unreadable", API error 400) since 1.2.5: the two new `boxes` fields were nullable, which took the schema to 17 union-typed parameters; the API allows 16. They are now plain arrays (`[]` = not on the page). New test keeps the schema within the limit.

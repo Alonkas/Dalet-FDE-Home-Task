@@ -100,6 +100,8 @@
   .md code { background:var(--bg); padding:0 4px; border-radius:3px; }
   .md table.t { margin:6px 0; }
   #out-view { min-width:0; max-height:75vh; }
+  .open-bar { display:flex; gap:6px; margin:0 0 8px; }
+  .open-bar button { width:auto !important; display:inline-block !important; }
   #out-view.csv td, #out-view.csv th { white-space:nowrap; }
 </style>
 </head>
@@ -168,7 +170,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const VERSION = "1.2.6";  // bump on every change + CHANGELOG.md
+const VERSION = "1.2.7";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
@@ -438,6 +440,8 @@ function renderSteps(lines) {
   if (done) {
     parts.push(el("h3", {}, `1.4 · בדיקות: ${done.rows} שורות, ${done.flagged} מסומנות "לבדוק קודם"`));
     parts.push(el("h3", {}, "1.5 · טבלת האישור נשמרה ב:"), el("div", { class:"path" }, done.review),
+      el("div", { class:"open-bar" }, el("button", { onclick:() => openFile(done.review.split(/[\\/]/).pop()) }, "📂 פתח את הקובץ"),
+        el("button", { onclick:() => openFile("") }, "📁 פתח את התיקייה")),
       el("button", { class:"primary", onclick:() => show("review") }, "המשך לשלב 2 – אישור"));
   }
   $("steps").replaceChildren(...parts);
@@ -456,8 +460,8 @@ async function loadOutputs() {
   const btn = n => el("button", { "data-name":n, onclick:() => viewOutput(n) }, ...(n.startsWith("emails/")
     ? ["✉ תיק " + n.slice(7, -3)] : [OUT_INFO[n]?.[0] || n, el("small", {}, OUT_INFO[n]?.[1] || "")]));
   const mails = names.filter(n => n.startsWith("emails/")), csvs = names.filter(n => n.endsWith(".csv"));
-  box.replaceChildren(el("h4", {}, "דוחות"), ...names.filter(n => n.endsWith(".md") && !n.startsWith("emails/")).map(btn),
-    el("h4", {}, `טיוטות תשובה ללשכה (${mails.length}) – לבדוק ולשלוח ידנית`), ...(mails.length ? mails.map(btn) : [el("div", { class:"msg" }, "אין")]),
+  box.replaceChildren(el("button", { onclick:() => openFile("") }, "📁 פתח את תיקיית הפלט"), el("h4", {}, "דוחות"), ...names.filter(n => n.endsWith(".md") && !n.startsWith("emails/")).map(btn),
+    el("h4", {}, `טיוטות תשובה ללשכה (${mails.length}) – לבדוק ולשלוח ידנית`), ...(mails.length ? [...mails.map(btn), el("button", { onclick:() => openFile("emails") }, "📁 פתח את תיקיית הטיוטות")] : [el("div", { class:"msg" }, "אין")]),
     ...(csvs.length ? [el("h4", {}, "קבצי נתונים מעודכנים"), ...csvs.map(btn)] : []));
   if ($("out-view").hidden) viewOutput(names[0]);
 }
@@ -466,10 +470,14 @@ async function viewOutput(name) {
   const r = await fetch("/output?name=" + encodeURIComponent(name)), view = $("out-view");
   view.hidden = false; view.classList.toggle("csv", name.endsWith(".csv"));
   if (!r.ok) return view.replaceChildren("הקובץ לא נמצא");
+  const bar = el("div", { class:"open-bar" }, el("button", { onclick:() => openFile(name) }, "📂 פתח את הקובץ"));
   const text = (await r.text()).replace(/^﻿/, "");
   if (name === "summary.md") $("out-date").textContent = "· " + (text.match(/תאריך ריצה: ([\d.]+)/)?.[0] || "");
-  if (name.endsWith(".csv")) { const [head, ...body] = csv(text); return view.replaceChildren(table(head, body)); }
-  view.replaceChildren(...md(text));
+  if (name.endsWith(".csv")) { const [head, ...body] = csv(text); return view.replaceChildren(bar, table(head, body)); }
+  view.replaceChildren(bar, ...md(text));
+}
+function openFile(name) {  // opens in the default Windows app; "" = output folder
+  api("/api/open", { name }).catch(e => alert("לא ניתן לפתוח: " + e.message));
 }
 function csv(text) {  // RFC-4180-ish: quotes, "" escapes, commas/newlines inside quotes
   const out = [[""]]; let q = false;

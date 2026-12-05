@@ -17,6 +17,7 @@ run.bat (preflight: python, .venv, packages, .env, API key)  →  python -m src.
      POST /api/review                validate → write_review() → load_review() → per-row errors
      GET  /file?row=ID               the scan of that row only (path from review.csv)
      GET  /scan?row=ID               that page as PNG, ת.ז + יתרת החוב boxed (v1.2.5)
+     POST /api/open {name}           open output/, output/emails/ or one output .md/.csv in its Windows app (v1.2.7)
      POST /api/process {today}       subprocess "python -m src.cli process --today X" → stdout
      GET  /output?name=...           summary.md, exceptions.md, emails/*.md (under output/ only)
 ```
