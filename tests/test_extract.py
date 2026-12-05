@@ -212,3 +212,14 @@ def test_period_label_and_cli_events(tmp_path, capsys, monkeypatch):
     assert [e["event"] for e in events] == ["files", "unit", "done"]
     assert events[0]["files"] == [{"file": "a.txt", "units": 1, "unreadable": None}]
     assert events[2]["review"].endswith("review.csv") and events[2]["rows"] == 1
+
+
+def test_schema_within_api_union_limit():
+    """The API rejects a schema with more than 16 union-typed (e.g. nullable) parameters."""
+    from src.extract import SCHEMA
+
+    def unions(node):
+        if isinstance(node, dict):
+            return (isinstance(node.get("type"), list) or "anyOf" in node) + sum(map(unions, node.values()))
+        return sum(map(unions, node)) if isinstance(node, list) else 0
+    assert unions(SCHEMA) <= 16

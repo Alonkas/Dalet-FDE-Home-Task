@@ -3,13 +3,17 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.6] – 2026-12-05
+### Fixed
+- Extraction failed on every page (all rows "unreadable", API error 400) since 1.2.5: the two new `boxes` fields were nullable, which took the schema to 17 union-typed parameters; the API allows 16. They are now plain arrays (`[]` = not on the page). New test keeps the schema within the limit.
+
 ## [1.2.5] – 2026-12-05
 ### Changed
 - The app always opens on step 1 (חילוץ), also when a review table already exists.
 - Step 2: ת.ז and יתרת החוב are the first two fields, on a yellow background.
 - Step 2: the scan pane shows the page with ת.ז and יתרת החוב boxed in yellow. A line above it says per field: מיקום מדויק (found in the PDF text layer), מיקום משוער (box Claude gave at extraction) or לא נמצא בעמוד. Click the page to open the original file.
 ### Added
-- Extraction: Claude also returns `boxes` (rough position of debtor_id and debt_amount, 0..1 fractions). New last column `boxes` in `review.csv` (not editable). Old review files without it still load.
+- Extraction: Claude also returns `boxes` (rough position of debtor_id and debt_amount, 0..1 fractions). (Broke extraction – fixed in 1.2.6.) New last column `boxes` in `review.csv` (not editable). Old review files without it still load.
 - `GET /scan?row=ID`: the row's page as PNG with the boxes drawn (pymupdf); header `X-Highlight` says the source per field.
 
 ## [1.2.4] – 2026-12-04

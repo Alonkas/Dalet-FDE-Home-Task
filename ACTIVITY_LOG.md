@@ -26,3 +26,10 @@
 - **Verified:** browser pane – opens on step 1, v1.2.5, fields order, note "מיקום מדויק" for both rows; rendered PNGs checked (text-layer boxes on rows 001/002, Claude box on a PNG input).
 - **Tests:** on clean HEAD data 108/108 pass (incl. new highlight test). In this working copy 16 fail – the same data-state failures (data moved to `1/`), none from this change.
 - **Not verified:** a live Claude extraction returning `boxes` (needs an API run). Current rows have no `boxes`; they use the text layer.
+
+## 2026-12-05 (later)
+- **Problem:** after 1.2.5 every page came back "unreadable". Warning held API 400: "too many parameters with union types (17 … limit: 16)".
+- **Root cause:** `boxes.debtor_id` / `boxes.debt_amount` were `["array","null"]` → 15 + 2 = 17 unions.
+- **Fix (1.2.6):** plain arrays, `[]` when not visible. New `test_schema_within_api_union_limit`.
+- **Verified:** one live `claude_extract` on scan_20261102_0931.pdf → order, ID + amount + boxes; Claude boxes rendered on the page land on the right values (slightly off). Nothing written to output/.
+- **Note:** the failed run replaced review.csv; the previous one is `output/review_20261205_092502.csv`. Re-run step 1.

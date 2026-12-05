@@ -77,7 +77,8 @@ FIELDS = {
     "bureau_address": _STR, "confidence": {"type": "number"},
     "warnings": {"type": "array", "items": {"type": "string"}},
     "boxes": {"type": "object", "additionalProperties": False, "required": ["debtor_id", "debt_amount"],
-              "properties": {f: {"type": ["array", "null"], "items": {"type": "number"}}
+              # plain arrays, not nullable: the API allows at most 16 union-typed parameters
+              "properties": {f: {"type": "array", "items": {"type": "number"}}
                              for f in ("debtor_id", "debt_amount")}},
 }
 SCHEMA = {
@@ -124,7 +125,7 @@ Rules:
   "מסמך בדוי לצורכי תרגיל..." - ignore it and never warn about it. Do not warn that a
   signature/stamp is missing: the two fields above already record that.
 - boxes: where debtor_id and debt_amount (the digits) are written on the image, as
-  [x0, y0, x1, y1] fractions of the image width/height (0..1, top-left origin). null if the
+  [x0, y0, x1, y1] fractions of the image width/height (0..1, top-left origin). [] if the
   value is not on the image or there is no image. Used only to highlight it for the reviewer.
 - confidence: 0..1 for the whole entry. Use null for any field that is not present."""
 
