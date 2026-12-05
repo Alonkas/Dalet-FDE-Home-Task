@@ -84,3 +84,15 @@
 - **Verified:** pytest 129/129. Live extract of 3 pages: note → true (name read "פרץ"), 2 printed orders → false. GUI (user's running server, read only): field shows in step 2.
 - **Incident:** while checking the GUI, a fake extract overwrote the user's own output/review.csv + extracted.json (user was testing at 15:06). review.csv restored from its automatic backup (7 rows); the user's extracted.json is lost (not used by process; redo works without it). Lesson: never write to output/ while the user may be testing — use a temp copy.
 - **Not committed.**
+
+## 2026-12-05 (BR-09 cancellation safety checks) – v1.2.14
+- **Goal:** handle cancellation notices (example: scan_20261118_1540.pdf, גלית רוזן, 204417-03-26).
+- **Finding:** basic BR-09 already worked (extract → classify → `closed`, deduction 0). Gap: match was by case number only, so a misread number could stop the wrong deduction.
+- **Options offered:** A safety checks / B + same-run order+cancel / C + bureau email and GUI badge. **User chose A.**
+- **Decision (user):** open question 16 – an unsigned cancellation still stops deducting, with a note on the case.
+- **Done:** `classify(employees=)` – closes only if the case is active, addressed to the employer, and the notice ID = the case owner's ID (via עובדים.csv); else BR-09 exception. No employees → every cancellation is an exception (fail safe). `calculate()` carries the "לא חתומה" note. `check_record()` flags case/ID/addressee/signature on cancellations. BR-09 questions in exceptions report say what to verify. Docs: PRD, flowchart, questions_for_ronit, CHANGELOG.
+- **Files:** src/rules.py, src/extract.py, src/outputs.py, src/cli.py, src/static/app.html, tests/conftest.py, tests/test_classify.py, tests/test_extract.py, CHANGELOG.md, docs/PRD.md, docs/flowchart.html, docs/questions_for_ronit.md.
+- **Verified:** pytest 135/135 (6 new). Process on a temp copy of output/: row 006 pending → BR-17 (as expected); with 006 approved → 204417-03-26 סגור, ניכוי 0 (was 1,450). Real output/ not touched. GUI not checked (only the version string changed).
+- **Committed & pushed:** f5c561e on feat/web-gui.
+- **Left uncommitted (user's choice):** output/ deletions, output/review.csv, untracked data/דואר נכנס - נובמבר 2026/1/.
+- **Next:** approve row 006 in step 2 and re-run process to see the cancellation live. Not built: same-run order+cancel (PRD 3.6), bureau confirmation email.
