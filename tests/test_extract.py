@@ -27,7 +27,7 @@ def set_status(out, changes: dict):
 
 def test_all_november_files_processed_without_crash(extracted):
     _, records = extracted
-    files = {p.name for p in INBOX.iterdir()}
+    files = {p.name for p in INBOX.iterdir() if p.is_file()}  # subfolders are skipped by design
     assert len(files) == 21
     assert {r["source_file"] for r in records} == files
     assert len(records) == 22  # scan_20261127 holds 2 orders
@@ -252,3 +252,13 @@ def test_extract_with_employees_flags_only_unknown_note_names(tmp_path):
     records = run_extract(INBOX, tmp_path, extract_fn=fake_extract, on_unit=lambda *a: None,
                           employees=load_csv(DATA / "עובדים.csv"))
     assert "debtor_name" not in by_file(records, "IMG_8671.JPG")["check_first"]  # דוד פרץ is an employee
+
+
+def test_model_amount_remarks_dropped_when_code_flags_amount():
+    """The exceptions report said the same mismatch twice: once from the model, once from code."""
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    raw = {"doc_type": "order", "debt_amount": "1980", "debt_amount_words_text": "אלף שמונה מאות ותשעים",
+           "confidence": 1, "warnings": ["הסכום בספרות שונה מהמילים", "כתב היד לא ברור"]}
+    assert check_record(raw, unit)["warnings"] == ["כתב היד לא ברור", "סכום בספרות (1,980) שונה מהסכום במילים (1,890)"]
+    hidden = {"doc_type": "order", "confidence": 1, "warnings": ["חותמת מכסה את סכום החוב"]}
+    assert check_record(hidden, unit)["warnings"] == ["חותמת מכסה את סכום החוב"]  # no code check -> kept

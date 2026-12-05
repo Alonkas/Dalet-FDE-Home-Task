@@ -59,3 +59,9 @@
 - **Files:** src/rules.py, src/outputs.py, src/extract.py, src/cli.py, tests/test_extract.py, tests/test_outputs.py, src/static/app.html (1.2.10), CHANGELOG.md, docs/TEST_RUN_2026-12-05.md §7.
 - **Verified:** pytest 117 pass / 1 known fail (empty inbox subfolder `1/`). Live re-run `test_run_20261205_fix/`: bureau clean on all rows; note read "פוד פרץ" → flagged debtor_name; totals unchanged 32,604.
 - **Open:** issues 4–6; note name still misread (flag catches it). Not committed.
+
+## 2026-12-05 (issues 4–6) – v1.2.11
+- **Committed:** v1.2.10 as 11fdda7 (README: test count + note-name flag).
+- **Done (1.2.11):** drop model amount remarks when code flags debt_amount; prompt: Hebrew order titles, no doc_type/amount-mismatch warnings; test counts files only; removed empty inbox folder `1/`.
+- **Verified:** pytest 119/119. Live re-run `test_run_20261205_fix2/`: single amount warnings, IMG_4471 clean, 9/2/11/14/32,604, CSVs identical to run A.
+- **Open:** note name still misread ("פוך פרנץ"), flagged. test_run_* folders not committed. Nothing pushed.

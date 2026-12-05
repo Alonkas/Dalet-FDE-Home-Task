@@ -93,7 +93,8 @@ PROMPT = f"""You extract data from Israeli enforcement-office (הוצאה לפו
 employer {EMPLOYER}. Return one entry in `documents` for every separate document you see
 (a page can hold more than one order). Copy values exactly as written; never guess.
 
-doc_type: order (salary garnishment order / notice of garnishment), cancellation (notice that a
+doc_type: order (salary garnishment order / notice of garnishment; both "צו עיקול משכורת: הודעה
+למחזיק" and "הודעה על עיקול שכר עבודה" are orders), cancellation (notice that a
 garnishment is cancelled), general_notice (bureau notice with no case action), internal_note
 (a note written inside the company, e.g. handwritten), summary_list (a list/table of several
 cases - not an order), unreadable (you cannot read it).
@@ -128,7 +129,9 @@ Rules:
 - warnings: one short Hebrew sentence per problem: a field hidden or covered (e.g. a stamp over
   the amount), hard to read, anything unusual. Every document here carries the banner
   "מסמך בדוי לצורכי תרגיל..." - ignore it and never warn about it. Do not warn that a
-  signature/stamp is missing: the two fields above already record that.
+  signature/stamp is missing: the two fields above already record that. Do not warn about
+  doc_type: choose one. Do not warn when the amount in digits differs from the words or from
+  the text layer: code checks those (do warn when the amount is hidden or unreadable).
 - boxes: where debtor_id and debt_amount (the digits) are written on the image, as
   [x0, y0, x1, y1] fractions of the image width/height (0..1, top-left origin). [] if the
   value is not on the image or there is no image. Used only to highlight it for the reviewer.
@@ -252,6 +255,7 @@ def check_record(raw: dict, unit: dict, known_names: set | None = None) -> dict:
     digits vs words vs PDF text layer, received date (A4), and fields to check first.
     known_names: squashed names from עובדים.csv; an internal note naming nobody there is flagged."""
     warnings = list(raw.get("warnings") or [])
+    model_warnings = len(warnings)
     flags = []
 
     case = normalize_case_number(raw.get("case_number") or "") or None
@@ -286,6 +290,8 @@ def check_record(raw: dict, unit: dict, known_names: set | None = None) -> dict:
             flags.append("debt_amount")
             warnings.append(f"סכום בתמונה ({debt:,}) שונה משכבת הטקסט "
                             f"({', '.join(f'{a:,}' for a in sorted(found))})")
+    if "debt_amount" in flags:  # code has the exact amount check: drop the model's own amount remarks
+        warnings = [w for w in warnings[:model_warnings] if "סכום" not in w] + warnings[model_warnings:]
 
     for field in ("doc_date", "received_stamp_date", "reply_deadline"):
         if raw.get(field) and _date(raw[field]) is None:

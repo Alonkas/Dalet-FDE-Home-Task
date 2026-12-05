@@ -3,6 +3,12 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.11] – 2026-12-05
+### Fixed (test run issues 4–6)
+- Amount mismatch was reported twice (model + code). When code flags `debt_amount`, the model's own amount remarks are dropped; the prompt also tells the model not to report those mismatches. A hidden amount is still reported by the model.
+- `IMG_4471.png` got a false "check the document type" warning. The prompt names both Hebrew order titles as `order` and asks for no doc_type warnings.
+- `test_all_november_files_processed_without_crash` counted folders; it now counts files only. Removed the empty `1/` folder from the November inbox.
+
 ## [1.2.10] – 2026-12-05
 ### Fixed (from the test run, `docs/TEST_RUN_2026-12-05.md`, issues 1–3)
 - Process step crashed on a net salary written with a comma ("9,200") in `עובדים.csv`, and left new CSVs and drafts next to an old summary. New `rules.parse_net()` is used by matching, calculation and the exceptions report; a bad net is now an exception. `write_outputs()` builds every text first and writes files only at the end.
