@@ -41,3 +41,8 @@
 ## 2026-12-05 (save button)
 - **Done:** 1.2.8 – save button under the step menu, green (`button.save`), counter + reviewer below it; unused `.spacer` removed.
 - **Verified:** browser pane – order and color OK, enabled state shown.
+
+## 2026-12-05 (final check)
+- **Checked (browser pane, 127.0.0.1:8765):** step 1 validation (no month / no folder), status buttons + auto-next, field edit -> "corrected", step 3.1 status, all 7 output buttons render, "הפעל עיבוד" end to end (exit 0, outputs reloaded).
+- **Done (1.2.9):** clarity only – step 1 existing-table note, step 2 guide + next-step button, counter "נבדקו", step 3 CSV-exceptions note, done banner with counts.
+- **Not clicked:** "התחל חילוץ" with a real folder (Claude API cost), "בחר תיקייה" (native dialog), open-file buttons (open Explorer; verified in 1.2.7).

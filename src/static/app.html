@@ -38,6 +38,7 @@
   #list { overflow:auto; border-left:1px solid var(--line); background:var(--card); }
   .item { padding:8px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
   .item.sel { background:#e8efff; }
+  .guide { padding:8px 10px; font-size:12px; background:#fff8db; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:6px; }
   .item .top { display:flex; justify-content:space-between; gap:6px; }
   .item .sub { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .flag { color:var(--bad); font-weight:bold; }
@@ -169,7 +170,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const VERSION = "1.2.8";  // bump on every change + CHANGELOG.md
+const VERSION = "1.2.9";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
@@ -226,12 +227,15 @@ async function loadReview() {
 function setDirty(v) {
   dirty = v; $("save").disabled = !v;
   const done = rows.filter(r => r.status).length;
-  $("counter").textContent = rows.length ? `אושרו ${done} מתוך ${rows.length}` + (v ? " · יש שינויים שלא נשמרו" : "") : "";
+  $("counter").textContent = rows.length ? `נבדקו ${done} מתוך ${rows.length}` + (v ? " · יש שינויים שלא נשמרו" : "") : "";
   $("run-redo").hidden = !rows.some(r => r.status === "re_extract");
 }
 function isError(r) { return errors[r.row_id] && (r.status === "approved" || r.status === "corrected" || r.doc_type === "unreadable"); }
 function renderList() {
-  const list = $("list"); list.replaceChildren();
+  const list = $("list"), left = rows.filter(r => !r.status).length;
+  list.replaceChildren(el("div", { class:"guide" },
+    left ? `לכל שורה: בודקים מול הסריקה, מתקנים שדה אם צריך ובוחרים סטטוס. נותרו ${left} שורות. בסוף – "שמור אישורים".`
+         : "כל השורות נבדקו.", left ? null : el("button", { class:"primary", onclick:() => show("process") }, "המשך לשלב 3 – עיבוד")));
   rows.forEach((r, i) => {
     const chip = el("span", { class:"chip " + r.status }, STATUS[r.status] || "ממתין");
     list.append(el("div", { class:"item" + (i === sel ? " sel" : "") + (isError(r) ? " err" : ""), onclick:() => select(i) },
@@ -240,7 +244,7 @@ function renderList() {
       el("div", { class:"sub" }, `${r.source_file} · עמ' ${r.page} · ${r.doc_type}`)));
   });
 }
-function select(i) { sel = i; renderList(); renderRow(); $("list").children[i]?.scrollIntoView({ block:"nearest" }); }
+function select(i) { sel = i; renderList(); renderRow(); $("list").children[i + 1]?.scrollIntoView({ block:"nearest" }); }
 function setStatus(st) {
   const r = rows[sel], who = $("reviewer").value.trim();
   if (!who) { alert("נא למלא קודם את שם המאשר/ת (בתפריט מימין)."); $("reviewer").focus(); return; }
@@ -338,7 +342,9 @@ function poll() {
       msg(target, proc ? "" : "החילוץ הסתיים.");
       chime();
       if (proc) {
-        $("process-done").replaceChildren(el("div", { class:"done-banner" }, "✓ העיבוד הסתיים – הקבצים מוכנים בסעיף 3.4 למטה"));
+        const n = k => j.lines.join(" ").match(new RegExp(k + ": (\\d+)"))?.[1] ?? "?";
+        $("process-done").replaceChildren(el("div", { class:"done-banner" },
+          `✓ העיבוד הסתיים – ${n("drafts")} טיוטות תשובה, ${n("exceptions")} חריגים בדוח. הקבצים בסעיף 3.4 למטה`));
         $("out-view").hidden = true; loadOutputs();
       } else await loadReview();
     } else msg(target, `נכשל (קוד ${j.code}). הפרטים ב"יומן מלא".`, true);
@@ -377,7 +383,8 @@ function renderProcStatus() {
   const exc = rows.filter(excReason), ok = rows.length - exc.length;
   const parts = [el("div", { class:"stat" },
     el("div", { class:"ok" }, el("b", {}, ok), "שורות ייכנסו לחישוב"),
-    el("div", { class: exc.length ? "bad" : "" }, el("b", {}, exc.length), "שורות יעברו לדוח החריגים"))];
+    el("div", { class: exc.length ? "bad" : "" }, el("b", {}, exc.length), "שורות יעברו לדוח החריגים")),
+    el("p", { class:"hint" }, "דוח החריגים יכלול גם בעיות מקבצי ה-CSV (ריכוז צווים, עובדים, עיקולים פעילים).")];
   if (exc.length) {
     parts.push(table(["שורה", "מסמך", "למה לא ייכנס"], exc.map(r => [r.row_id, r.debtor_name || r.doc_type || r.source_file, excReason(r)]), "res"));
     parts.push(el("p", { class:"hint" }, "רוצים שהן ייכנסו? חזרו לשלב 2, אשרו או תקנו אותן ושמרו. ",
@@ -520,6 +527,8 @@ $("today").value = new Date().toLocaleDateString("sv-SE");
 (async () => {
   await loadReview();
   show("extract");
+  if (rows.length) $("steps").replaceChildren(el("p", { class:"hint" }, `כבר קיימת טבלת אישור (${rows.length} שורות). אפשר להמשיך לאשר אותה, או לחלץ מחדש. `,
+    el("button", { onclick:() => show("review") }, "המשך לשלב 2 – אישור")));
   if ((await api("/api/job")).running) poll();
 })();
 </script>

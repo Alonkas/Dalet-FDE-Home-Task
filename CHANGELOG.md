@@ -3,6 +3,12 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.9] – 2026-12-05
+### Changed
+- Step 1: if a review table exists, says so with a "continue to step 2" button.
+- Step 2: guide line on top of the list (rows left, what to do); "continue to step 3" when all rows are reviewed.
+- Counter says "נבדקו" (reviewed) – it counts every status, not only approvals.
+- Step 3: note that the exceptions report also holds CSV issues; done banner shows draft and exception counts.
 ## [1.2.8] – 2026-12-05
 ### Changed
 - Sidebar: the save button ("💾 שמור אישורים") moved up, right under the three step buttons, in green so it is not mixed up with them. The approval counter and the reviewer name follow it.
