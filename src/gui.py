@@ -20,7 +20,10 @@ from .extract import REVIEW_COLUMNS, load_review, read_review, write_review
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "output"
-PAGE = Path(__file__).resolve().parent / "static" / "app.html"
+STATIC = Path(__file__).resolve().parent / "static"
+PAGES = {"/": (STATIC / "app.html", "text/html; charset=utf-8"),  # fixed map: no path from the URL reaches disk
+         "/wizard": (STATIC / "wizard.html", "text/html; charset=utf-8"),
+         "/static/shared.js": (STATIC / "shared.js", "text/javascript; charset=utf-8")}
 PORT = 8765
 STATUSES = {"", "approved", "corrected", "unclear", "re_extract"}
 EDITABLE = set(REVIEW_COLUMNS) - {"row_id", "source_file", "page", "scan_path", "check_first",
@@ -194,8 +197,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         review = OUT / "review.csv"
-        if url.path == "/":
-            return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if url.path in PAGES:
+            page, ctype = PAGES[url.path]
+            return self._send(200, page.read_bytes(), ctype)
         if url.path == "/api/review":
             rows = read_review(review) if review.exists() else []
             errors = ({r["row_id"]: r["reason"] for r in load_review(review)["exceptions"]}

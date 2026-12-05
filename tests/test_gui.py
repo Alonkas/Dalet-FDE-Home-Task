@@ -106,3 +106,10 @@ def test_open_target_only_inside_output(tmp_path):
     assert open_target("review.csv", tmp_path) == (tmp_path / "review.csv").resolve()
     assert open_target("../secret.csv", tmp_path) is None
     assert open_target("missing.csv", tmp_path) is None
+
+
+def test_pages_are_fixed_files_in_static():
+    from src.gui import PAGES, STATIC
+    assert set(PAGES) == {"/", "/wizard", "/static/shared.js"}
+    for url, (path, _) in PAGES.items():
+        assert path.parent == STATIC and path.is_file(), url

@@ -84,3 +84,12 @@
 - **Verified:** pytest 129/129. Live extract of 3 pages: note → true (name read "פרץ"), 2 printed orders → false. GUI (user's running server, read only): field shows in step 2.
 - **Incident:** while checking the GUI, a fake extract overwrote the user's own output/review.csv + extracted.json (user was testing at 15:06). review.csv restored from its automatic backup (7 rows); the user's extracted.json is lost (not used by process; redo works without it). Lesson: never write to output/ while the user may be testing — use a temp copy.
 - **Not committed.**
+
+## 2026-12-05 (wizard mode, branch The-Wizard) – v1.3.0
+- **Goal (user):** a second way to use the app – a wizard that moves the user one step at a time, no Next/Save clicks; same functionality.
+- **Decisions (Q&A):** separate page `/wizard` + links both ways · fully automatic (only "Start" for extraction; processing starts by itself) · exceptions do not stop it · auto re-extract of `re_extract` rows, then review only the new rows · always start at month + folder (no resume) · one document per screen, flagged first, Back button, reviewer name screen, live extraction progress · look chosen with `ecc:frontend-design-direction` (mock approved).
+- **Done:** `src/static/shared.js` (code moved out of app.html, incl. `VERSION`, `isError`, outputs viewer); `src/static/wizard.html` (new); `gui.py` fixed `PAGES` map; wizard link in app.html; test `test_pages_are_fixed_files_in_static`; CHANGELOG 1.3.0, README, project CLAUDE.md (version now in shared.js); plan `docs/PLAN_WIZARD.md`.
+- **Verified:** pytest 136/136. Browser pane on a test server (port 8766, OUT = scratch copy; extract/redo faked with the same @events, process = real CLI with `--out` copy): classic page unchanged (tabs, status, save, step 3); wizard end to end – name (Enter), validation, live progress → auto review, flagged first, decision saved to disk at once, Back + change, field edit auto-save, re_extract → auto redo → only the new row → auto process → results (counts, exceptions, outputs). Failed job shows retry. Tracked output/ and data/ untouched.
+- **Bug found + fixed:** Enter on the name screen also clicked the auto-focused folder button (opened the native dialog). Fix: preventDefault, no auto-focus.
+- **Not verified:** a live Claude extraction from the wizard (API cost – ask first); the real folder dialog from the wizard.
+- **Not committed.** `.claude/launch.json` is local only (test server config).

@@ -5,4 +5,4 @@
 - Ask user to update after major changes and at session end
 
 ## Versioning
-- Version lives in `VERSION` in `src/static/app.html` (shown top right). Every change: bump it and add an entry to CHANGELOG.md.
+- Version lives in `VERSION` in `src/static/shared.js` (shown top right in both pages). Every change: bump it and add an entry to CHANGELOG.md.

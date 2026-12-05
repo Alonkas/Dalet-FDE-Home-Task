@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>עיקולי שכר – אשף</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1d2430; --muted:#667085;
+          --accent:#2457d6; --ok:#1a7f4b; --warn:#b54708; --bad:#c0262d; --hl:#fff8db; --hl-line:#f5d76e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--text);
+         height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:20px; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; }
+  .ver { font-size:11px; font-weight:normal; color:var(--muted); }
+  #rail { flex:1; display:flex; gap:6px; max-width:720px; margin:0 auto; }
+  #rail div { flex:1; text-align:center; font-size:12px; padding:4px 0 6px; border-bottom:3px solid var(--line); color:var(--muted);
+              transition:border-color .4s, color .4s; }
+  #rail .done { border-color:var(--ok); color:var(--ok); }
+  #rail .now { border-color:var(--accent); color:var(--text); font-weight:600; }
+  header .side { display:flex; gap:14px; align-items:center; font-size:12px; color:var(--muted); white-space:nowrap; }
+  a, .link { color:var(--accent); background:none; border:0; padding:0; cursor:pointer; font:inherit; text-decoration:underline; }
+  button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--line); background:var(--card); padding:6px 12px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  main { flex:1; min-height:0; overflow:auto; }
+  .screen { display:none; height:100%; }
+  .screen.on { display:block; animation:enter .35s ease-out; }
+  @keyframes enter { from { opacity:0; transform:translateY(10px); } }
+  .card { max-width:580px; margin:7vh auto 24px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 28px; }
+  .card.wide { max-width:860px; }
+  .card h2 { margin:0 0 6px; font-size:20px; }
+  .q { display:flex; flex-direction:column; gap:6px; margin-top:18px; }
+  .q > label { font-weight:600; }
+  .row-flex { display:flex; gap:8px; align-items:center; }
+  .row-flex button { white-space:nowrap; }
+  .hint { color:var(--muted); margin:0 0 6px; font-size:13px; }
+  .msg { margin-top:8px; color:var(--muted); } .msg.bad { color:var(--bad); }
+  .big { margin-top:22px; width:100%; padding:12px; font-size:16px; }
+  .note { background:var(--hl); border:1px solid var(--hl-line); border-radius:6px; padding:8px 10px; font-size:13px; margin-top:14px; }
+  .prog { margin:16px 0 4px; }
+  .prog progress, progress.busy { width:100%; height:14px; accent-color:var(--accent); }
+  .prog.done progress { accent-color:var(--ok); }
+  pre.log { background:#101828; color:#e4e7ec; padding:10px; border-radius:6px; max-height:40vh; overflow:auto;
+            direction:ltr; text-align:left; white-space:pre-wrap; margin:8px 0 0; }
+  details { margin-top:14px; }
+  table.t { border-collapse:collapse; width:100%; background:var(--card); font-size:13px; margin-top:10px; }
+  table.t th, table.t td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; }
+  table.t th { background:var(--bg); color:var(--muted); font-weight:normal; }
+  table.t td.flags { color:var(--bad); }
+  .done-banner { background:#dcfae6; color:var(--ok); border:1px solid #a6f4c5; padding:12px 16px; border-radius:8px;
+                 font-weight:bold; animation:pop .6s ease-out; }
+  @keyframes pop { 0% { transform:scale(.9); opacity:0; } 60% { transform:scale(1.03); opacity:1; } 100% { transform:scale(1); } }
+  .err-box { background:#fef3f2; border:1px solid var(--bad); color:var(--bad); padding:10px 12px; border-radius:8px; margin-top:12px; }
+
+  /* review: one document per screen. rtl: the panel (first child) is on the right, the scan on the left */
+  #review.on { display:grid; grid-template-columns:400px minmax(0,1fr); }
+  #panel { overflow:auto; padding:14px 18px 24px; background:var(--card); border-left:1px solid var(--line); }
+  #doc-scan { background:#e9ebee; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #doc-scan img { width:100%; flex:1; min-height:0; object-fit:contain; cursor:zoom-in; }
+  #doc-scan pre { margin:0; padding:16px; flex:1; overflow:auto; white-space:pre-wrap; background:var(--card); unicode-bidi:plaintext; }
+  .hl-note { font-size:12px; padding:4px 10px; background:var(--hl); border-bottom:1px solid var(--hl-line); }
+  .empty { padding:24px; color:var(--muted); }
+  #review.leave-fwd #panel > *, #review.leave-fwd #doc-scan { animation:leave-fwd .2s ease-in forwards; }
+  #review.leave-back #panel > *, #review.leave-back #doc-scan { animation:leave-back .2s ease-in forwards; }
+  #review.enter-fwd #panel > *, #review.enter-fwd #doc-scan { animation:enter-fwd .25s ease-out; }
+  #review.enter-back #panel > *, #review.enter-back #doc-scan { animation:enter-back .25s ease-out; }
+  @keyframes leave-fwd { to { opacity:0; transform:translateX(40px); } }   /* rtl: forward = content moves right */
+  @keyframes leave-back { to { opacity:0; transform:translateX(-40px); } }
+  @keyframes enter-fwd { from { opacity:0; transform:translateX(-40px); } }
+  @keyframes enter-back { from { opacity:0; transform:translateX(40px); } }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  .topbar progress { flex:1; height:6px; accent-color:var(--accent); }
+  .meta { color:var(--muted); font-size:12px; margin:8px 0; direction:ltr; text-align:right; }
+  .warn { background:#fef3f2; border:1px solid #fecdca; color:var(--bad); padding:8px; border-radius:6px; margin-bottom:8px; }
+  .key { background:var(--hl); border:1px solid var(--hl-line); border-radius:8px; padding:6px 10px; margin-bottom:8px; }
+  .key label { display:block; font-size:12px; font-weight:bold; color:var(--warn); }
+  .key input { font-size:22px; font-variant-numeric:tabular-nums; border:0; background:transparent; padding:2px 0; direction:ltr; text-align:right; }
+  .key.flagged { border-color:var(--bad); } .key.flagged label { color:var(--bad); }
+  .statuses { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+  .statuses button { padding:12px 0; font-size:15px; }
+  .statuses button.approved:hover { border-color:var(--ok); color:var(--ok); }
+  .statuses button.on { outline:2px solid var(--accent); background:#e8efff; }
+  .field { margin-bottom:6px; }
+  .field label { display:block; font-size:12px; color:var(--muted); }
+  .field.flagged label { color:var(--bad); font-weight:bold; }
+  .field.flagged input, .field.flagged select { border-color:var(--bad); }
+  #saved { font-size:12px; color:var(--ok); min-height:18px; }
+  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1d2430; color:#fff; padding:10px 16px;
+           border-radius:8px; max-width:640px; box-shadow:0 4px 16px #0003; opacity:0; pointer-events:none; transition:opacity .3s; }
+  #toast.on { opacity:1; } #toast.bad { background:var(--bad); }
+
+  /* results */
+  .stat { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 4px; }
+  .stat div { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 16px; }
+  .stat b { font-size:22px; display:block; }
+  .stat .ok b { color:var(--ok); } .stat .bad b { color:var(--bad); }
+  .grid2 { display:grid; grid-template-columns:240px minmax(0,1fr); gap:12px; margin-top:14px; }
+  #outs button { display:block; width:100%; text-align:right; margin-bottom:4px; }
+  #outs h4 { margin:10px 0 4px; font-size:12px; color:var(--muted); font-weight:normal; }
+  #outs button small { display:block; color:var(--muted); font-size:11px; }
+  #outs button.on { background:#e8efff; border-color:var(--accent); }
+  #out-view { min-width:0; max-height:60vh; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:12px; }
+  .md { white-space:normal; overflow:auto; }
+  .md h1 { font-size:18px; margin:0 0 8px; } .md h2 { font-size:15px; margin:16px 0 6px; }
+  .md p { margin:4px 0; } .md hr { border:0; border-top:1px solid var(--line); }
+  .md .warn { margin:6px 0; } .md code { background:var(--bg); padding:0 4px; border-radius:3px; }
+  .open-bar { display:flex; gap:6px; margin:0 0 8px; }
+  #out-view.csv td, #out-view.csv th { white-space:nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>עיקולי שכר · אשף <small id="ver" class="ver"></small></h1>
+  <nav id="rail"><div>שם</div><div>חילוץ</div><div>אישור</div><div>עיבוד</div><div>תוצאות</div></nav>
+  <div class="side"><span id="who"></span><a href="/">למסך הרגיל</a></div>
+</header>
+
+<main>
+  <!-- 0 · reviewer name -->
+  <section id="s-name" class="screen"><div class="card">
+    <h2>שלום! מי מאשר/ת היום?</h2>
+    <p class="hint">השם נרשם ליד כל החלטה בטבלת האישור.</p>
+    <div class="q"><input id="name" placeholder="למשל: רונית"></div>
+    <div id="name-msg" class="msg"></div>
+    <button id="name-go" class="primary big">המשך</button>
+  </div></section>
+
+  <!-- 1 · month + folder -->
+  <section id="s-setup" class="screen"><div class="card">
+    <h2>איזה חודש מעבדים?</h2>
+    <p class="hint">Claude יקרא כל עמוד בתיקייה ויכין אותו לאישור שלך.</p>
+    <div class="q"><label for="period">חודש ושנה</label><input id="period" type="month"></div>
+    <div class="q"><label for="inbox">תיקיית הדואר הנכנס של החודש</label>
+      <div class="row-flex"><button id="pick">בחר תיקייה…</button><input id="inbox" placeholder="נתיב התיקייה" dir="ltr"></div></div>
+    <div id="setup-note" class="note" hidden></div>
+    <div id="setup-msg" class="msg"></div>
+    <button id="start" class="primary big">▶ התחל</button>
+  </div></section>
+
+  <!-- 2 / 2' / 4 · a running job -->
+  <section id="s-job" class="screen"><div class="card wide">
+    <h2 id="job-title"></h2>
+    <p id="job-hint" class="hint"></p>
+    <div id="job-body"></div>
+    <div id="job-err"></div>
+    <details id="job-log-box"><summary>יומן מלא</summary><pre id="job-log" class="log"></pre></details>
+  </div></section>
+
+  <!-- 3 / 3' · one document per screen -->
+  <section id="review" class="screen">
+    <div id="panel"></div>
+    <div id="doc-scan"></div>
+  </section>
+
+  <!-- 5 · results -->
+  <section id="s-results" class="screen"><div class="card wide" style="max-width:1100px">
+    <div id="res-banner"></div>
+    <div id="res-stat"></div>
+    <div id="res-exc"></div>
+    <h3 style="margin:22px 0 0">הקבצים שהופקו <span id="out-date" class="ver"></span></h3>
+    <p class="hint">שום דבר לא נשלח אוטומטית – את הטיוטות בודקים ושולחים ידנית.</p>
+    <div class="grid2"><div id="outs"></div><div id="out-view" class="md" hidden></div></div>
+    <div class="row-flex" style="margin-top:20px"><button id="again">חודש חדש</button><a href="/">למסך הרגיל</a></div>
+  </div></section>
+</main>
+<div id="toast"></div>
+
+<script src="/static/shared.js"></script>
+<script>
+$("ver").textContent = "v" + VERSION;
+let rows = [], errors = {}, queue = [], qi = 0, polling = null, saveTimer = null, saving = Promise.resolve();
+const redoTried = new Set();  // a re_extract row is re-extracted once; if that brings nothing it goes on to processing
+const today = () => new Date().toLocaleDateString("sv-SE");
+
+// ---- screens + stage rail
+const STAGE = { name:0, setup:1, extract:1, review:2, redo:2, process:3, results:4 };
+function go(screen, stage = screen) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === (screen === "review" ? "review" : "s-" + screen)));
+  [...$("rail").children].forEach((d, i) => d.className = i < STAGE[stage] ? "done" : i === STAGE[stage] ? "now" : "");
+}
+let toastTimer;
+function toast(text, bad = false) {
+  $("toast").textContent = text; $("toast").className = "on" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").className = "", bad ? 7000 : 4000);
+}
+
+// ---- 0 · reviewer name (same localStorage key as the classic page)
+const reviewer = () => localStorage.getItem("reviewer") || "";
+function showWho() {
+  $("who").replaceChildren(...(reviewer() ? ["מאשר/ת: " + reviewer() + " · ", el("button", { class:"link", onclick:() => { $("name").value = reviewer(); go("name"); } }, "החלף")] : []));
+}
+$("name-go").onclick = () => {
+  const v = $("name").value.trim();
+  if (!v) return msg("name-msg", "כתבו שם כדי להמשיך.", true);
+  localStorage.setItem("reviewer", v); showWho(); setup();
+};
+$("name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("name-go").click(); } };  // else Enter also hits the next screen's focus
+
+// ---- 1 · month + folder
+async function loadRows() { const d = await api("/api/review"); rows = d.rows; errors = d.errors; }
+function setup() {
+  $("setup-note").hidden = !rows.length;
+  $("setup-note").textContent = `כבר קיימת טבלת אישור (${rows.length} שורות). התחלה חדשה תחליף אותה – הישנה נשמרת כגיבוי בתיקיית הפלט.`;
+  go("setup");
+}
+$("pick").onclick = async () => {
+  msg("setup-msg", "בחרו תיקייה בחלון שנפתח…");
+  try { const d = await api("/api/pick-folder", {}); if (d.folder) $("inbox").value = d.folder; msg("setup-msg", ""); }
+  catch (e) { msg("setup-msg", e.message, true); }
+};
+$("start").onclick = () => {
+  if (!$("period").value) return msg("setup-msg", "בחרו חודש ושנה.", true);
+  if (!$("inbox").value.trim()) return msg("setup-msg", "בחרו את תיקיית הדואר.", true);
+  const [y, m] = $("period").value.split("-");
+  runJob("extract", "/api/extract", { inbox:$("inbox").value.trim(), period:`${m}/${y}` });
+};
+$("again").onclick = setup;
+
+// ---- 2 / 2' / 4 · jobs: start, poll, move on by itself
+const JOB_TEXT = {
+  extract: ["Claude קורא את המסמכים…", "אפשר לחכות כאן. כשהקריאה מסתיימת, המסמך הראשון לאישור נפתח לבד."],
+  redo:    ["מחלץ מחדש את המסמכים שסימנת…", "בסיום יוצגו רק השורות החדשות לאישור."],
+  process: ["מחשב ניכויים ומפיק קבצים…", "לפי נוהל עיקולי השכר. התוצאות יוצגו לבד בסיום."],
+};
+async function runJob(kind, path, body) {
+  showJob(kind);
+  try { await api(path, body); poll(kind); }
+  catch (e) { jobFailed(kind, e.message, () => runJob(kind, path, body)); }
+}
+function showJob(kind) {
+  [$("job-title").textContent, $("job-hint").textContent] = JOB_TEXT[kind];
+  $("job-body").replaceChildren(kind === "process" ? el("progress", { class:"busy" }) : progress(null, [], false));
+  $("job-err").replaceChildren(); $("job-log").textContent = ""; $("job-log-box").open = false;
+  go("job", kind);
+}
+function jobFailed(kind, text, retry) {
+  $("job-err").replaceChildren(el("div", { class:"err-box" }, text),
+    el("div", { class:"row-flex", style:"margin-top:10px" }, el("button", { class:"primary", onclick:retry }, "נסה שוב"),
+      el("button", { onclick:setup }, "חזרה להתחלה"), el("a", { href:"/" }, "למסך הרגיל")));
+  $("job-log-box").open = true;
+}
+function poll(kind) {
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    let j; try { j = await api("/api/job"); } catch { return; }  // server busy for a moment: try again next tick
+    $("job-log").textContent = j.lines.filter(l => !l.startsWith("@")).join("\n");
+    if (kind !== "process") renderJobEvents(j.lines);
+    if (j.running) return;
+    clearInterval(polling);
+    if (j.code !== 0) return jobFailed(kind, `הפעולה נכשלה (קוד ${j.code}). הפרטים ביומן למטה.`, kind === "process" ? process : () => kind === "redo" ? finishReview() : setup());
+    if (kind === "process") return results(j.lines);
+    await loadRows();
+    if (!rows.length) { setup(); return msg("setup-msg", "לא נמצאו מסמכים בתיקייה.", true); }
+    chime(); startReview();
+  }, 1000);
+}
+function renderJobEvents(lines) {
+  const ev = lines.filter(l => l.startsWith("@")).map(l => JSON.parse(l.slice(1)));
+  const files = ev.find(e => e.event === "files"), units = ev.filter(e => e.event === "unit"), done = ev.find(e => e.event === "done");
+  const recent = units.slice(-6).reverse().flatMap(u => u.rows.map(r => [`${r.source_file} p${r.page}`, r.doc_type, r.debtor_name, r.debt_amount, r.check_first.join(", ")]));
+  $("job-body").replaceChildren(progress(files, units, done),
+    ...(recent.length ? [el("p", { class:"hint", style:"margin-top:14px" }, "נקראו לאחרונה:"), table(["עמוד", "סוג", "חייב", "סכום", "לבדוק"], recent, "res")] : []));
+}
+
+// ---- 3 / 3' · review, one document per screen; every decision is saved at once
+function startReview() {
+  const todo = rows.map((r, i) => i).filter(i => !rows[i].status);
+  queue = [...todo.filter(i => rows[i].check_first), ...todo.filter(i => !rows[i].check_first)];  // "check first" rows first
+  if (!queue.length) return finishReview();
+  qi = 0; go("review"); renderDoc();
+}
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  return saving = saving.then(() => api("/api/review", { rows }).then(
+    d => { errors = d.errors; if ($("saved")) $("saved").textContent = "✓ נשמר"; return true; },
+    e => { toast("השמירה נכשלה: " + e.message, true); if ($("saved")) $("saved").textContent = ""; return false; }));
+}
+function saveSoon() { $("saved").textContent = "שומר…"; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 800); }
+window.onbeforeunload = e => { if (saveTimer) { saveNow(); e.preventDefault(); return ""; } };
+
+function fieldInput(r, name) {
+  const input = BOOL.has(name)
+    ? el("select", {}, ...["", "true", "false"].map(v => el("option", { value:v }, { "":"—", true:"כן", false:"לא" }[v])))
+    : el("input", name === "doc_type" ? { list:"doc-types" } : {});
+  input.value = r[name];
+  input.oninput = () => {  // same rule as the classic page: an edit makes the row "corrected"
+    r[name] = input.value; delete errors[r.row_id];
+    if (!r.status || r.status === "approved") { r.status = "corrected"; r.reviewed_by = reviewer(); markStatus(r); }
+    saveSoon();
+  };
+  return input;
+}
+function markStatus(r) { document.querySelectorAll(".statuses button").forEach(b => b.classList.toggle("on", b.dataset.s === r.status)); }
+function renderDoc() {
+  const r = rows[queue[qi]], flagged = new Set(r.check_first.split(" | ").filter(Boolean));
+  const parts = [
+    el("div", { class:"topbar" }, el("span", {}, `מסמך ${qi + 1} מתוך ${queue.length}`), el("progress", { max:queue.length, value:qi }),
+      qi ? el("button", { onclick:() => move(-1), title:"חזרה למסמך הקודם" }, "→ הקודם") : null),
+    el("div", { class:"meta" }, `#${r.row_id} · ${r.source_file} p${r.page} · confidence ${r.confidence}` + (r.supersedes ? ` · replaces #${r.supersedes}` : "")),
+  ];
+  if (r.warnings) parts.push(el("div", { class:"warn" }, "⚠ " + r.warnings));
+  for (const name of KEY) parts.push(el("div", { class:"key" + (flagged.has(name) ? " flagged" : "") },
+    el("label", {}, FIELDS.find(f => f[0] === name)[1]), fieldInput(r, name)));
+  parts.push(el("div", { class:"statuses" }, ...Object.entries(STATUS).map(([k, v]) =>
+    el("button", { "data-s":k, class:k, onclick:() => decide(k) }, { approved:"✓ ", corrected:"✎ ", unclear:"? ", re_extract:"↻ " }[k] + v))));
+  parts.push(el("div", { id:"saved" }));
+  const field = ([name, label]) => el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") }, el("label", {}, label), fieldInput(r, name));
+  const rest = FIELDS.filter(([n]) => !KEY.has(n));
+  parts.push(...rest.filter(([n]) => flagged.has(n)).map(field));
+  const note = el("input", { placeholder:"הערה (למשל מה לבדוק בחילוץ מחדש)" });
+  note.value = r.note; note.oninput = () => { r.note = note.value; saveSoon(); };
+  parts.push(el("details", {}, el("summary", {}, `שדות נוספים (${rest.filter(([n]) => !flagged.has(n)).length})`),
+    ...rest.filter(([n]) => !flagged.has(n)).map(field), el("div", { class:"field" }, el("label", {}, "הערה"), note)));
+  parts.push(el("datalist", { id:"doc-types" }, ...DOC_TYPES.map(v => el("option", { value:v }))));
+  $("panel").replaceChildren(...parts); markStatus(r);
+  renderScan(r, $("doc-scan"));
+}
+async function decide(st) {
+  const r = rows[queue[qi]];
+  r.status = st; r.reviewed_by = reviewer(); delete errors[r.row_id]; markStatus(r);
+  if (!(await saveNow())) return;  // not saved (e.g. review.csv open in Excel): stay on this document
+  if (isError(r)) toast(`שורה ${r.row_id} תעבור לדוח החריגים: ${errors[r.row_id]}`, true);
+  qi < queue.length - 1 ? move(1) : finishReview();
+}
+function move(step) {
+  const rv = $("review"), dir = step > 0 ? "fwd" : "back";
+  if (saveTimer) saveNow();
+  rv.className = "screen on leave-" + dir;
+  setTimeout(() => { qi += step; renderDoc(); rv.className = "screen on enter-" + dir; }, 200);
+}
+async function finishReview() {
+  if (!(await saveNow())) return;
+  const superseded = new Set(rows.map(r => r.supersedes).filter(Boolean));
+  const redo = rows.filter(r => r.status === "re_extract" && !superseded.has(r.row_id) && !redoTried.has(r.row_id));
+  if (redo.length) { redo.forEach(r => redoTried.add(r.row_id)); return runJob("redo", "/api/extract", { redo:true }); }
+  process();
+}
+
+// ---- 4 / 5 · process by itself, then results
+function process() { runJob("process", "/api/process", { today:today() }); }
+async function results(lines) {
+  await loadRows();
+  const n = k => lines.join(" ").match(new RegExp(k + ": (\\d+)"))?.[1] ?? "?";
+  const superseded = new Set(rows.map(r => r.supersedes).filter(Boolean));
+  const exc = rows.filter(r => excReason(r) && !(r.status === "re_extract" && superseded.has(r.row_id)));
+  $("res-banner").replaceChildren(el("div", { class:"done-banner" }, `✓ החודש עובד – ${n("drafts")} טיוטות תשובה, ${n("exceptions")} חריגים בדוח`));
+  $("res-stat").replaceChildren(el("div", { class:"stat" },
+    el("div", { class:"ok" }, el("b", {}, rows.length - superseded.size - exc.length), "מסמכים נכנסו לעיבוד"),
+    el("div", { class: exc.length ? "bad" : "" }, el("b", {}, exc.length), "מסמכים עברו לדוח החריגים")));
+  $("res-exc").replaceChildren(...(exc.length ? [table(["שורה", "מסמך", "למה"], exc.map(r => [r.row_id, r.debtor_name || r.doc_type || r.source_file, excReason(r)]), "res"),
+    el("p", { class:"hint", style:"margin-top:6px" }, "הפרטים והשאלות הפתוחות ב\"דוח חריגים\" למטה. דוח החריגים כולל גם בעיות מקבצי ה-CSV.")] : []));
+  $("out-view").hidden = true; await loadOutputs();
+  go("results"); chime();
+}
+
+// ---- start: always at the beginning (name, then month + folder); a running job is picked up
+(async () => {
+  const now = new Date(); $("period").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  showWho(); await loadRows();
+  const j = await api("/api/job");
+  if (j.running) return showJob(j.kind), poll(j.kind);
+  reviewer() ? setup() : go("name");
+  if (!reviewer()) $("name").focus();
+})();
+</script>
+</body>
+</html>

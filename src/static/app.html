@@ -114,6 +114,7 @@
     <button class="tab" data-tab="review">2 · אישור</button>
     <button class="tab" data-tab="process">3 · עיבוד</button>
   </nav>
+  <a href="/wizard" class="tab" style="text-decoration:none;color:inherit">✨ מצב אשף (צעד אחר צעד)</a>
   <button id="save" class="save" disabled>💾 שמור אישורים</button>
   <span id="counter" class="msg" style="margin-top:0"></span>
   <label class="who">שם המאשר/ת <input id="reviewer" placeholder="למשל: רונית"></label>
@@ -168,43 +169,12 @@
   </div></section>
 </main>
 
+<script src="/static/shared.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const VERSION = "1.2.14";  // bump on every change + CHANGELOG.md
 $("ver").textContent = "v" + VERSION;
-const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
-const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
-const FIELDS = [
-  ["debtor_id","ת.ז. חייב"], ["debt_amount","יתרת החוב (ספרות)"],
-  ["doc_type","סוג מסמך"], ["case_number","מספר תיק"], ["debtor_name","שם החייב"],
-  ["creditor","זוכה"], ["case_type","סוג תיק"],
-  ["debt_amount_words_text","סכום במילים (טקסט)"], ["debt_amount_words","סכום במילים (מספר)"],
-  ["debt_amount_text_layer","סכום בשכבת הטקסט"], ["monthly_alimony","מזונות חודשיים"],
-  ["doc_date","תאריך המסמך"], ["received_date","תאריך קבלה"], ["reply_deadline","מועד למענה"],
-  ["is_resend","משלוח חוזר"], ["addressee","נמען"], ["is_signed","חתום"], ["is_handwritten","כתב יד"], ["bureau_address","לשכה"],
-];
-const BOOL = new Set(["is_resend","is_signed","is_handwritten"]);
-const DOC_TYPES = ["order","cancellation","internal_note","general_notice","summary_list","unreadable"];
 
 let rows = [], errors = {}, sel = 0, dirty = false, polling = null;
 
-async function api(path, body) {
-  const opt = body === undefined ? {} :
-    { method:"POST", headers:{ "Content-Type":"application/json", "X-Requested-With":"gui" }, body:JSON.stringify(body) };
-  const r = await fetch(path, opt);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || r.statusText);
-  return data;
-}
-function el(tag, attrs = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v);
-  }
-  for (const k of kids) if (k != null) e.append(k);
-  return e;
-}
-function msg(id, text, bad = false) { $(id).textContent = text; $(id).className = "msg" + (bad ? " bad" : ""); }
 
 // ---- tabs
 function show(tab) {
@@ -230,7 +200,6 @@ function setDirty(v) {
   $("counter").textContent = rows.length ? `נבדקו ${done} מתוך ${rows.length}` + (v ? " · יש שינויים שלא נשמרו" : "") : "";
   $("run-redo").hidden = !rows.some(r => r.status === "re_extract");
 }
-function isError(r) { return errors[r.row_id] && (r.status === "approved" || r.status === "corrected" || r.doc_type === "unreadable"); }
 function renderList() {
   const list = $("list"), left = rows.filter(r => !r.status).length;
   list.replaceChildren(el("div", { class:"guide" },
@@ -283,25 +252,6 @@ function renderRow() {
   parts.push(el("div", { class:"field" }, el("label", {}, "הערה"), note));
   form.replaceChildren(...parts);
   renderScan(r);
-}
-function renderScan(r) {
-  const scan = $("scan"), ext = (r.scan_path.split(".").pop() || "").toLowerCase(), src = `/file?row=${encodeURIComponent(r.row_id)}`;
-  if (!r.scan_path) return scan.replaceChildren(el("div", { class:"empty" }, "אין קובץ סרוק לשורה זו"));
-  if (["pdf", "png", "jpg", "jpeg"].includes(ext)) {  // server draws the ת.ז / יתרת החוב boxes on the page
-    const note = el("div", { class:"hl-note" }, "טוען…"), img = el("img", { alt:r.source_file, title:"לחצו לפתיחת הקובץ המקורי" });
-    img.onclick = () => window.open(ext === "pdf" ? `${src}#page=${r.page}` : src);
-    scan.replaceChildren(note, img);
-    fetch(`/scan?row=${encodeURIComponent(r.row_id)}`).then(async x => {
-      if (!x.ok) return note.textContent = "הקובץ לא נמצא";
-      const how = JSON.parse(x.headers.get("X-Highlight") || "{}"), names = { debtor_id:"ת.ז", debt_amount:"יתרת החוב" };
-      img.src = URL.createObjectURL(await x.blob());
-      note.textContent = "מסומן בצהוב: " + Object.entries(names).map(([f, n]) =>
-        `${n} – ${{ text:"מיקום מדויק", claude:"מיקום משוער" }[how[f]] || "לא נמצא בעמוד"}`).join(" · ");
-    });
-    return;
-  }
-  const pre = el("pre", {}, "טוען…"); scan.replaceChildren(pre);
-  fetch(src).then(x => x.ok ? x.text() : "הקובץ לא נמצא").then(t => pre.textContent = t);
 }
 async function save() {
   try {
@@ -371,12 +321,6 @@ $("run-process").onclick = () => {
 };
 
 // ---- Step 3: what goes in, before the run
-function excReason(r) {  // why a row will NOT be calculated; "" = it will
-  if (!r.status) return "עדיין לא אושר";
-  if (r.status === "unclear") return "סומן 'לא ברור'";
-  if (r.status === "re_extract") return "ממתין לחילוץ מחדש";
-  return errors[r.row_id] || "";
-}
 function renderProcStatus() {
   const box = $("proc-status");
   if (!rows.length) return box.replaceChildren(el("div", { class:"msg bad" }, "אין עדיין טבלת אישור. התחילו בשלב 1."));
@@ -394,37 +338,8 @@ function renderProcStatus() {
   box.replaceChildren(...parts);
 }
 
-function chime() {  // short two-note sound, no audio file needed
-  try {
-    const ctx = new AudioContext();
-    [[660, 0], [880, .15]].forEach(([f, t]) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .4);
-      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .4);
-    });
-  } catch {}
-}
-function progress(files, units, done) {
-  // files done = every unit of the file came back; redo has no "files" event, so it counts pages only
-  const perFile = {}; units.forEach(u => perFile[u.file] = (perFile[u.file] || 0) + 1);
-  const pages = units.length, pageTotal = units.at(-1)?.total ?? files?.total_units ?? 0;
-  let label, value, max;
-  if (files) {
-    max = files.files.length;
-    value = files.files.filter(f => (perFile[f.file] || 0) >= f.units).length;
-    label = `${value} מתוך ${max} קבצים הושלמו · ${pages}/${pageTotal} עמודים`;
-  } else { max = pageTotal; value = pages; label = `${pages} מתוך ${pageTotal} עמודים הושלמו`; }
-  return el("div", { class:"prog" + (done ? " done" : "") },
-    el("div", {}, done ? "✓ " + label : label), el("progress", { max:max || 1, value }));
-}
 
 // ---- Step 1 panels, drawn from the "@{json}" lines that extract --events prints
-function table(head, body, cls = "") {
-  return el("table", { class:"t " + cls }, el("thead", {}, el("tr", {}, ...head.map(h => el("th", {}, h)))),
-    el("tbody", {}, ...body.map(r => el("tr", {}, ...r.map((c, i) =>
-      el("td", cls && i === r.length - 1 ? { class:"flags" } : {}, String(c ?? "")))))));
-}
 function renderSteps(lines) {
   const ev = lines.filter(l => l.startsWith("@")).map(l => JSON.parse(l.slice(1)));
   const files = ev.find(e => e.event === "files"), units = ev.filter(e => e.event === "unit"), done = ev.find(e => e.event === "done");
@@ -453,74 +368,6 @@ function renderSteps(lines) {
   $("steps").replaceChildren(...parts);
 }
 
-// ---- outputs
-const OUT_INFO = {
-  "summary.md": ["📋 סיכום הריצה", "מה חושב, כמה טיוטות, יתרות אחרי הריצה"],
-  "exceptions.md": ["⚠ דוח חריגים", "מה דורש טיפול ידני + שאלות פתוחות"],
-  "עיקולים_פעילים.csv": ["📄 עיקולים_פעילים.csv", "רשימת העיקולים המעודכנת"],
-  "עובדים.csv": ["📄 עובדים.csv", "העובדים + הניכוי החודשי שלהם"],
-};
-async function loadOutputs() {
-  const names = await api("/api/outputs"), box = $("outs");
-  if (!names.length) { $("out-date").textContent = ""; return box.replaceChildren(el("div", { class:"msg" }, "עוד לא הייתה ריצה. לחצו \"הפעל עיבוד\".")); }
-  const btn = n => el("button", { "data-name":n, onclick:() => viewOutput(n) }, ...(n.startsWith("emails/")
-    ? ["✉ תיק " + n.slice(7, -3)] : [OUT_INFO[n]?.[0] || n, el("small", {}, OUT_INFO[n]?.[1] || "")]));
-  const mails = names.filter(n => n.startsWith("emails/")), csvs = names.filter(n => n.endsWith(".csv"));
-  box.replaceChildren(el("button", { onclick:() => openFile("") }, "📁 פתח את תיקיית הפלט"), el("h4", {}, "דוחות"), ...names.filter(n => n.endsWith(".md") && !n.startsWith("emails/")).map(btn),
-    el("h4", {}, `טיוטות תשובה ללשכה (${mails.length}) – לבדוק ולשלוח ידנית`), ...(mails.length ? [...mails.map(btn), el("button", { onclick:() => openFile("emails") }, "📁 פתח את תיקיית הטיוטות")] : [el("div", { class:"msg" }, "אין")]),
-    ...(csvs.length ? [el("h4", {}, "קבצי נתונים מעודכנים"), ...csvs.map(btn)] : []));
-  if ($("out-view").hidden) viewOutput(names[0]);
-}
-async function viewOutput(name) {
-  document.querySelectorAll("#outs button").forEach(b => b.classList.toggle("on", b.dataset.name === name));
-  const r = await fetch("/output?name=" + encodeURIComponent(name)), view = $("out-view");
-  view.hidden = false; view.classList.toggle("csv", name.endsWith(".csv"));
-  if (!r.ok) return view.replaceChildren("הקובץ לא נמצא");
-  const bar = el("div", { class:"open-bar" }, el("button", { onclick:() => openFile(name) }, "📂 פתח את הקובץ"));
-  const text = (await r.text()).replace(/^﻿/, "");
-  if (name === "summary.md") $("out-date").textContent = "· " + (text.match(/תאריך ריצה: ([\d.]+)/)?.[0] || "");
-  if (name.endsWith(".csv")) { const [head, ...body] = csv(text); return view.replaceChildren(bar, table(head, body)); }
-  view.replaceChildren(bar, ...md(text));
-}
-function openFile(name) {  // opens in the default Windows app; "" = output folder
-  api("/api/open", { name }).catch(e => alert("לא ניתן לפתוח: " + e.message));
-}
-function csv(text) {  // RFC-4180-ish: quotes, "" escapes, commas/newlines inside quotes
-  const out = [[""]]; let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i], row = out.at(-1);
-    if (q) { if (c === '"' && text[i + 1] === '"') { row[row.length - 1] += c; i++; } else if (c === '"') q = false; else row[row.length - 1] += c; }
-    else if (c === '"') q = true; else if (c === ",") row.push(""); else if (c === "\n") out.push([""]); else if (c !== "\r") row[row.length - 1] += c;
-  }
-  return out.filter(r => r.join(""));
-}
-// ponytail: tiny markdown subset (#, |table|, >, -, 1., ---, **b**, `code`) – only what outputs.py writes
-function inline(s) {
-  const out = [], re = /\*\*(.+?)\*\*|`(.+?)`/g; let i = 0, m;
-  while ((m = re.exec(s))) { out.push(s.slice(i, m.index), m[1] != null ? el("b", {}, m[1]) : el("code", { dir:"auto" }, m[2])); i = re.lastIndex; }
-  out.push(s.slice(i)); return out;
-}
-function md(text) {
-  const lines = text.split(/\r?\n/), out = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i].trimEnd(), h = l.match(/^(#{1,3}) (.*)/), li = l.match(/^(?:- |\d+\. )(.*)/);
-    if (l.startsWith("|")) {
-      const t = []; while (i < lines.length && lines[i].startsWith("|")) t.push(lines[i++].trim().slice(1, -1).split("|").map(c => c.trim()));
-      i--; const [head, , ...body] = t;
-      out.push(el("table", { class:"t" }, el("thead", {}, el("tr", {}, ...head.map(c => el("th", {}, ...inline(c))))),
-        el("tbody", {}, ...body.map(r => el("tr", {}, ...r.map(c => el("td", {}, ...inline(c))))))));
-    } else if (h) out.push(el("h" + h[1].length, {}, ...inline(h[2])));
-    else if (l.startsWith(">")) out.push(el("div", { class:"warn" }, ...inline(l.replace(/^>\s*/, ""))));
-    else if (li) {
-      const tag = /^\d/.test(l) ? "ol" : "ul", last = out.at(-1);
-      const list = last?.tagName === tag.toUpperCase() ? last : (out.push(el(tag)), out.at(-1));
-      list.append(el("li", {}, ...inline(li[1])));
-    } else if (l === "---") out.push(el("hr"));
-    else if (/^_.*_$/.test(l)) out.push(el("p", {}, el("i", {}, l.slice(1, -1))));
-    else if (l) out.push(el("p", {}, ...inline(l)));
-  }
-  return out;
-}
 
 // ---- start
 $("today").value = new Date().toLocaleDateString("sv-SE");

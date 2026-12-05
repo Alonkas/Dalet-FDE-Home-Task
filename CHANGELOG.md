@@ -1,7 +1,17 @@
 # Changelog
 
-All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
+All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
+
+## [1.3.0] – 2026-12-05
+### Added
+- **Wizard mode** (`/wizard`, link "מצב אשף" in the classic page). The same run, one screen at a time, with no Next or Save buttons: reviewer name (once) → month + folder → live extraction progress → one document per screen (scan + ID and amount on top, flagged fields shown, the rest under "שדות נוספים"; "check first" rows first; "הקודם" goes back) → re-extraction of `re_extract` rows and review of only the new rows → processing → results (counts, exceptions with reasons, outputs viewer).
+- Every decision and field edit is saved to `review.csv` at once (fields after 0.8 s). If the save fails (e.g. the file is open in Excel), the wizard stays on the document.
+- Processing starts by itself after the last document, with today's date. Rows that will be exceptions do not stop it; they are listed on the results screen.
+- No resume: the wizard always starts at month + folder. A half-reviewed month continues in the classic page (all decisions are already saved).
+### Changed
+- Shared page code (API helper, scan view, outputs viewer, markdown/CSV render, field lists, `VERSION`) moved from `app.html` to `src/static/shared.js`; both pages load it. The classic page behaves as before.
+- `gui.py` serves pages from a fixed map (`PAGES`: `/`, `/wizard`, `/static/shared.js`); no URL path reaches the disk.
 
 ## [1.2.14] – 2026-12-05
 ### Changed
