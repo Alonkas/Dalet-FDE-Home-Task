@@ -65,3 +65,9 @@
 - **Done (1.2.11):** drop model amount remarks when code flags debt_amount; prompt: Hebrew order titles, no doc_type/amount-mismatch warnings; test counts files only; removed empty inbox folder `1/`.
 - **Verified:** pytest 119/119. Live re-run `test_run_20261205_fix2/`: single amount warnings, IMG_4471 clean, 9/2/11/14/32,604, CSVs identical to run A.
 - **Open:** note name still misread ("פוך פרנץ"), flagged. test_run_* folders not committed. Nothing pushed.
+
+## 2026-12-05 (note-name suggestion) – v1.2.12
+- **Committed:** v1.2.11 as a2ee88f.
+- **Done:** `similar_employees()` (difflib, last name ≥ 0.8) adds "אולי: <name>" to the unknown-note-name warning; `check_record(known_names=)` now takes full names.
+- **Decision:** last name only; full-name match gave false hits (תרגיל → תומר גבאי).
+- **Verified:** pytest 126/126 (7 new cases from the live misreads). No live re-run needed (no prompt change). Not committed.

@@ -239,7 +239,7 @@ def test_bureau_address_is_stable(raw, expected):
 def test_note_with_unknown_name_is_flagged():
     """A live run read the handwritten note as 'תרגיל' (a word standing alone on the page)."""
     unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
-    known = {"דודפרץ"}
+    known = ["דוד פרץ", "תומר גבאי", "שירה כהן-טל"]
     note = lambda name: {"doc_type": "internal_note", "debtor_name": name, "confidence": 1}
     assert "debtor_name" in check_record(note("תרגיל"), unit, known)["check_first"]
     assert check_record(note("דוד פרץ"), unit, known)["check_first"] == []
@@ -262,3 +262,17 @@ def test_model_amount_remarks_dropped_when_code_flags_amount():
     assert check_record(raw, unit)["warnings"] == ["כתב היד לא ברור", "סכום בספרות (1,980) שונה מהסכום במילים (1,890)"]
     hidden = {"doc_type": "order", "confidence": 1, "warnings": ["חותמת מכסה את סכום החוב"]}
     assert check_record(hidden, unit)["warnings"] == ["חותמת מכסה את סכום החוב"]  # no code check -> kept
+
+
+@pytest.mark.parametrize("read, expected", [  # what the live runs read for "דוד פרץ", plus stray words
+    ("פוד פרץ", ["דוד פרץ"]), ("פוך פרנץ", ["דוד פרץ"]), ("נועם פרץ", ["דוד פרץ"]),
+    ("תרגיל", []), ("רונית", []), ("דנה", []), (None, [])])
+def test_unknown_note_name_suggests_close_last_name(read, expected):
+    from src.common import load_csv
+    from src.extract import similar_employees
+    from tests.conftest import DATA
+    names = [e["שם_מלא"] for e in load_csv(DATA / "עובדים.csv")]
+    assert similar_employees(read, names) == expected
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    warning = check_record({"doc_type": "internal_note", "debtor_name": read, "confidence": 1}, unit, names)["warnings"][-1]
+    assert ("אולי: דוד פרץ" in warning) == bool(expected)

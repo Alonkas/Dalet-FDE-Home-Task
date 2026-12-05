@@ -6,6 +6,7 @@ output/review.csv. Claude only reads documents; every decision is made later in 
 """
 import base64
 import csv
+import difflib
 import json
 import os
 import re
@@ -250,10 +251,23 @@ def normalize_bureau(value) -> str | None:
     return ", ".join(p for p in parts if p and not _DEPARTMENT.search(p)) or None
 
 
-def check_record(raw: dict, unit: dict, known_names: set | None = None) -> dict:
+def _last_name(name: str) -> str:
+    return name.replace("-", " ").split()[-1] if name and name.split() else ""
+
+
+def similar_employees(name, known_names) -> list[str]:
+    """Employees whose last name is close to the note's last word (handwriting: 'פוך פרנץ' -> דוד פרץ).
+    Last name only: a full-name match also hits stray words ('תרגיל' -> תומר גבאי).
+    ponytail: 0.8 fits the 3 misreads seen in the November runs; tune if it suggests strangers."""
+    last = _last_name(name)
+    return [n for n in known_names if last and difflib.SequenceMatcher(None, last, _last_name(n)).ratio() >= 0.8]
+
+
+def check_record(raw: dict, unit: dict, known_names: list | None = None) -> dict:
     """Normalize one extracted entry and add the code-side checks of Phase 2:
     digits vs words vs PDF text layer, received date (A4), and fields to check first.
-    known_names: squashed names from עובדים.csv; an internal note naming nobody there is flagged."""
+    known_names: full names from עובדים.csv; an internal note naming nobody there is flagged,
+    with the employees whose last name is close as a suggestion."""
     warnings = list(raw.get("warnings") or [])
     model_warnings = len(warnings)
     flags = []
@@ -314,10 +328,13 @@ def check_record(raw: dict, unit: dict, known_names: set | None = None) -> dict:
                              ("reply_deadline", raw.get("reply_deadline"))):
             if not value:
                 flags.append(field)
+    name = raw.get("debtor_name")
     if doc_type == "internal_note" and known_names is not None \
-            and _squash_name(raw.get("debtor_name")) not in known_names:
+            and _squash_name(name) not in {_squash_name(n) for n in known_names}:
         flags.append("debtor_name")
-        warnings.append(f"השם בפתק ({raw.get('debtor_name') or 'חסר'}) לא נמצא ב-עובדים.csv")
+        hint = similar_employees(name, known_names)
+        warnings.append(f"השם בפתק ({name or 'חסר'}) לא נמצא ב-עובדים.csv"
+                        + (f". אולי: {', '.join(hint)}" if hint else ""))
     confidence = float(raw.get("confidence") or 0)
     if confidence < LOW_CONFIDENCE:
         flags.append("confidence")
@@ -486,7 +503,7 @@ def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, 
     on_unit(i, total, unit, new_records) is called after each unit (default: one progress line).
     employees: rows of עובדים.csv; if given, an internal note whose name matches no employee is flagged."""
     out = Path(out_dir)
-    known = {_squash_name(e["שם_מלא"]) for e in employees} if employees else None
+    known = [e["שם_מלא"] for e in employees] if employees else None
     review_path, json_path = out / "review.csv", out / "extracted.json"
 
     if not redo:
