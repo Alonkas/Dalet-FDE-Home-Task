@@ -16,7 +16,7 @@ def order(case, name, debtor_id, amount, doc_date, deadline, case_type="ביצו
     doc = {"doc_type": "order", "case_number": case, "debtor_name": name, "debtor_id": debtor_id,
            "creditor": "זוכה", "case_type": case_type, "debt_amount": amount, "debt_amount_words_text": None,
            "monthly_alimony": None, "doc_date": doc_date, "received_stamp_date": None,
-           "reply_deadline": deadline, "is_resend": False, "addressee": EMPLOYER,
+           "reply_deadline": deadline, "is_resend": False, "is_handwritten": False, "addressee": EMPLOYER,
            "has_signature_or_stamp": False, "has_registrar_signoff": True,
            "bureau_address": "לשכת ההוצאה לפועל (תרגיל)", "confidence": 0.95, "warnings": []}
     doc.update(extra)
@@ -67,7 +67,7 @@ FAKE = {
                                 case_type="פסק דין כספי", received_stamp_date="26.11.2026", confidence=0.5,
                                 warnings=["חותמת 'קבלתי' מכסה את סכום החוב (נראה רק ...,650.00)"])],
     ("IMG_8671.JPG", 1): [other("internal_note", "דוד פרץ", doc_date="19.11.2026",
-                                warnings=["פתק בכתב יד: העובד טוען ששילם את החוב"])],
+                                is_handwritten=True, warnings=["פתק בכתב יד: העובד טוען ששילם את החוב"])],
 }
 
 
@@ -99,4 +99,4 @@ def routing(extracted):
     write_review(rows, out / "review.csv")
     approved = load_review(out / "review.csv")["approved"]
     summary = load_csv(DATA / "ריכוז צווים 24-11-2026.csv")
-    return classify(approved, load_csv(DATA / "עיקולים_פעילים.csv"), summary)
+    return classify(approved, load_csv(DATA / "עיקולים_פעילים.csv"), summary, load_csv(DATA / "עובדים.csv"))

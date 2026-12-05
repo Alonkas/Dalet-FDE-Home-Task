@@ -27,7 +27,7 @@ def set_status(out, changes: dict):
 
 def test_all_november_files_processed_without_crash(extracted):
     _, records = extracted
-    files = {p.name for p in INBOX.iterdir()}
+    files = {p.name for p in INBOX.iterdir() if p.is_file()}  # subfolders are skipped by design
     assert len(files) == 21
     assert {r["source_file"] for r in records} == files
     assert len(records) == 22  # scan_20261127 holds 2 orders
@@ -93,6 +93,15 @@ def test_received_date_falls_back_to_doc_date(extracted):
 def test_unsigned_or_unknown_signature_is_flagged(extracted):
     _, records = extracted
     assert "is_signed" in by_file(records, "FW פקס מההוצאה לפועל.txt")["check_first"]
+
+
+def test_cancellation_fields_flagged_for_review(extracted):
+    """BR-09: the reviewer is pointed at what decides which case gets closed."""
+    _, records = extracted
+    assert "debtor_id" not in by_file(records, "scan_20261118_1540.pdf")["check_first"]  # Galit: complete
+    unit = {"source_file": "c.pdf", "page": 1, "path": "c.pdf", "text_layer": None, "image_b64": None}
+    rec = check_record({"doc_type": "cancellation", "case_number": "204417-03-26", "confidence": 0.95}, unit)
+    assert {"debtor_id", "addressee", "is_signed"} <= set(rec["check_first"])
 
 
 def test_review_csv_pending_with_flagged_rows_first(extracted):
@@ -189,3 +198,90 @@ def test_is_signed_rule_a12(stamp, signoff, expected):
     rec = check_record({"doc_type": "order", "has_signature_or_stamp": stamp, "has_registrar_signoff": signoff,
                         "confidence": 1}, unit)
     assert rec["is_signed"] is expected
+
+
+def test_period_label_and_cli_events(tmp_path, capsys, monkeypatch):
+    """Step 1.0-1.5: the month label reaches extracted.json + every review row; --events emits the GUI panels."""
+    import json
+    from src.cli import main
+    inbox = tmp_path / "in"
+    inbox.mkdir()
+    (inbox / "a.txt").write_text("x", encoding="utf-8")
+    one = lambda u, h=None: [{"doc_type": "general_notice", "confidence": 0.9}]
+    run_extract(inbox, tmp_path / "out", extract_fn=one, period="11/2026", on_unit=lambda *a: None)
+    assert json.loads((tmp_path / "out" / "extracted.json").read_text(encoding="utf-8"))["period"] == "11/2026"
+    assert [r["period"] for r in read_review(tmp_path / "out" / "review.csv")] == ["11/2026"]
+
+    assert main(["extract", "--inbox", str(inbox), "--period", "13/2026"]) == 1  # bad month
+    defaults = run_extract.__defaults__  # (out_dir, extract_fn, ...): swap the model for the fake
+    monkeypatch.setattr(run_extract, "__defaults__", (defaults[0], one) + defaults[2:])
+    assert main(["extract", "--inbox", str(inbox), "--period", "11/2026", "--events",
+                 "--out", str(tmp_path / "o2")]) == 0
+    events = [json.loads(l[1:]) for l in capsys.readouterr().out.splitlines() if l.startswith("@")]
+    assert [e["event"] for e in events] == ["files", "unit", "done"]
+    assert events[0]["files"] == [{"file": "a.txt", "units": 1, "unreadable": None}]
+    assert events[2]["review"].endswith("review.csv") and events[2]["rows"] == 1
+
+
+def test_schema_within_api_union_limit():
+    """The API rejects a schema with more than 16 union-typed (e.g. nullable) parameters."""
+    from src.extract import SCHEMA
+
+    def unions(node):
+        if isinstance(node, dict):
+            return (isinstance(node.get("type"), list) or "anyOf" in node) + sum(map(unions, node.values()))
+        return sum(map(unions, node)) if isinstance(node, list) else 0
+    assert unions(SCHEMA) <= 16
+
+
+@pytest.mark.parametrize("raw, expected", [  # the variants one live run returned for the same bureaus
+    ("לשכת ההוצאה לפועל חיפה (תרגיל), מחלקת עיקולים אצל צד שלישי", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל חיפה (תרגיל) - מזכירות הלשכה", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל חיפה", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל תל אביב-יפו, רח' הנמל 5", "לשכת ההוצאה לפועל תל אביב-יפו, רח' הנמל 5"),
+    (None, None)])
+def test_bureau_address_is_stable(raw, expected):
+    from src.extract import normalize_bureau
+    assert normalize_bureau(raw) == expected
+
+
+def test_note_with_unknown_name_is_flagged():
+    """A live run read the handwritten note as 'תרגיל' (a word standing alone on the page)."""
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    known = ["דוד פרץ", "תומר גבאי", "שירה כהן-טל"]
+    note = lambda name: {"doc_type": "internal_note", "debtor_name": name, "confidence": 1}
+    assert "debtor_name" in check_record(note("תרגיל"), unit, known)["check_first"]
+    assert check_record(note("דוד פרץ"), unit, known)["check_first"] == []
+    assert check_record(note("תרגיל"), unit)["check_first"] == []  # no employee list -> no check
+
+
+def test_extract_with_employees_flags_only_unknown_note_names(tmp_path):
+    from src.common import load_csv
+    from tests.conftest import DATA
+    records = run_extract(INBOX, tmp_path, extract_fn=fake_extract, on_unit=lambda *a: None,
+                          employees=load_csv(DATA / "עובדים.csv"))
+    assert "debtor_name" not in by_file(records, "IMG_8671.JPG")["check_first"]  # דוד פרץ is an employee
+
+
+def test_model_amount_remarks_dropped_when_code_flags_amount():
+    """The exceptions report said the same mismatch twice: once from the model, once from code."""
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    raw = {"doc_type": "order", "debt_amount": "1980", "debt_amount_words_text": "אלף שמונה מאות ותשעים",
+           "confidence": 1, "warnings": ["הסכום בספרות שונה מהמילים", "כתב היד לא ברור"]}
+    assert check_record(raw, unit)["warnings"] == ["כתב היד לא ברור", "סכום בספרות (1,980) שונה מהסכום במילים (1,890)"]
+    hidden = {"doc_type": "order", "confidence": 1, "warnings": ["חותמת מכסה את סכום החוב"]}
+    assert check_record(hidden, unit)["warnings"] == ["חותמת מכסה את סכום החוב"]  # no code check -> kept
+
+
+@pytest.mark.parametrize("read, expected", [  # what the live runs read for "דוד פרץ", plus stray words
+    ("פוד פרץ", ["דוד פרץ"]), ("פוך פרנץ", ["דוד פרץ"]), ("נועם פרץ", ["דוד פרץ"]),
+    ("תרגיל", []), ("רונית", []), ("דנה", []), (None, [])])
+def test_unknown_note_name_suggests_close_last_name(read, expected):
+    from src.common import load_csv
+    from src.extract import similar_employees
+    from tests.conftest import DATA
+    names = [e["שם_מלא"] for e in load_csv(DATA / "עובדים.csv")]
+    assert similar_employees(read, names) == expected
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    warning = check_record({"doc_type": "internal_note", "debtor_name": read, "confidence": 1}, unit, names)["warnings"][-1]
+    assert ("אולי: דוד פרץ" in warning) == bool(expected)

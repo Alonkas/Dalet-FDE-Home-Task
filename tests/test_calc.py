@@ -52,7 +52,7 @@ def test_existing_garnishments(calc):
     g = by_case(calc)
     assert g["204417-03-26"]["status"] == "closed"                        # Galit: cancelled
     david = g["118830-09-25"]
-    assert david["status"] == "active_disputed"                           # BR-06: the note
+    assert david["status"] == "active"                                    # BR-20: handwritten note not linked
     assert david["available"] == 3424 and david["deduction"] == 2100      # 2,100 stays inside 3,424
     assert david["balance"] == 41750 - 2100                               # A6
     itai = g["330951-01-26"]                                              # A6: 3,600 - 3,600 = 0
@@ -64,6 +64,13 @@ def test_balance_reaches_zero_awaits_bureau(calc):
     omer = by_case(calc)["845113-11-26"]
     assert omer["status"] == "awaiting_bureau" and omer["new_balance"] == 0
     assert any(e["rule"] == "BR-13" and "845113-11-26" in e["reason"] for e in calc["exceptions"])
+
+
+def test_typed_note_marks_case_disputed():
+    """BR-06 for a typed note: linked by name to the active case, deduction unchanged."""
+    note = {"record": {"debtor_name": "דוד פרץ", "debtor_id": None}, "rule": "BR-06"}
+    g = by_case(calculate([], ACTIVE, [], [note], EMPLOYEES, TABLE))
+    assert g["118830-09-25"]["status"] == "active_disputed" and g["118830-09-25"]["deduction"] == 2100
 
 
 def test_daily_worker_note(calc):

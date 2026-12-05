@@ -77,7 +77,8 @@ def test_exceptions_report(out):
     assert WARNING in text
     for must in ("scan_20261120_1458.pdf", "scan_20261124_1602.pdf", "הילה ברק", "BR-04", "תומר גבאי",
                  "נדב אשכנזי", "עידו שחר", "BR-13", "330951-01-26", "845113-11-26",   # awaiting_bureau
-                 "918204", "918377", "919012"):                                         # summary pending
+                 "918204", "918377", "919012",                                          # summary pending
+                 "BR-20", "IMG_8671.JPG"):                                              # handwritten note
         assert must in text, must
     assert "501234-06-25" not in text  # Avi is valid: in the drafts, not in the exceptions report
     deadlines = [line.split("|")[2].strip() for line in text.splitlines() if line.startswith("| ") and line[2].isdigit()]
@@ -103,10 +104,26 @@ def test_summary(out):
     text = read(out / "summary.md")
     assert WARNING in text
     for must in ("| צווים תקינים (ניכוי חושב) | 9 |", "| לא מועסקים | 2 |", "| טיוטות מייל | 11 |",
-                 "פעיל + הערה", "ממתין לאישור הלשכה"):
+                 "ממתין לאישור הלשכה"):
         assert must in text, must
     # 6524+0+6737+437+3837+1150+5637+1567+4615 new + 2100 David (Galit closed, Itai 0)
     assert "| סכום ניכויים חודשי כולל | 32,604 ₪ |" in text
     rows = [line for line in text.split("## טיוטות")[1].split("##")[0].splitlines() if line[2:3].isdigit()]
     assert rows[0].startswith("| 02.12.2026 | באיחור | 501234-06-25")    # sorted by deadline, Avi first
     assert rows[1].startswith("| 03.12.2026 | דחוף | 612077-02-26")      # Michal
+
+
+def test_net_with_comma_does_not_crash():
+    """עובדים.csv saved from Excel can hold '9,200'. Raw Decimal() crashed the report mid-write."""
+    from decimal import Decimal
+    from src.outputs import exception_rows
+    from src.rules import parse_net
+    assert parse_net("9,200") == Decimal(9200)
+    assert parse_net("abc") is None and parse_net("") is None and parse_net("128000") is None
+    emp = {"מספר_עובד": "1", "שם_מלא": "א", "תעודת_זהות": "1", "מצב_משפחתי": "רווק", "מספר_ילדים": "0",
+           "סוג_שכר": "חודשי", "שכר_נטו_חודש_אחרון": "9,200", "סיום_עבודה": ""}
+    rows = exception_rows({"exceptions": [], "summary_pending": []}, {"exceptions": []}, [emp], date(2026, 12, 3))
+    assert rows == []
+    bad = exception_rows({"exceptions": [], "summary_pending": []}, {"exceptions": []},
+                         [{**emp, "שכר_נטו_חודש_אחרון": "abc"}], date(2026, 12, 3))
+    assert "נטו לא סביר" in bad[0]["problem"]
