@@ -110,3 +110,10 @@
 - **Done:** version 2.0.1 (wizard release, collects 1.3.0–1.3.2); CHANGELOG entry.
 - **Commit scope:** code + docs only. Not committed: `.env` (git-ignored, API key), `.claude/launch.json` (local test config), and the user's own test-run changes in `output/` and `data/.../1/`.
 - **Pushed:** origin/The-Wizard (user said "push").
+
+## 2026-12-05 (clean.bat) – v2.0.2
+- **Context:** PR #1 merged into main (bc8b545); main checkout moved to main; The-Wizard worktree + local branch deleted (origin/The-Wizard kept by choice).
+- **Decision (user):** remove run outputs + review backups; then restore the committed demo output; list files and ask Y/N. Caches and inbox subfolders not touched.
+- **Done:** `clean.bat` (everything in output/ except .gitkeep, then `git checkout HEAD -- output`); CHANGELOG 2.0.2, README file list.
+- **Verified:** on a throwaway clone with fake leftovers (backup, extra email, changed review.csv, deleted summary.md): N → nothing changed; Y → output/ equals the last commit (18/18 tracked files, git status clean).
+- **Not run on the real output/.** Not committed.

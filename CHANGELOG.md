@@ -3,6 +3,10 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.2] – 2026-12-05
+### Added
+- `clean.bat`: removes the run outputs and the review backups (`review_YYYYMMDD_HHMMSS.csv`) from `output/` – everything except `.gitkeep` – then restores the committed November demo output from git, so `git status` ends clean. Lists the files and asks Y/N first; `data/` (the inputs) is never touched.
+
 ## [2.0.1] – 2026-12-05
 ### Release
 - **Wizard release.** Two ways to run the month: the classic tabbed page (`run.bat`, `/`) and the new wizard (`The-Wizard.bat`, `/wizard`) – one screen at a time, every decision saved at once, re-extraction and processing start by themselves. Same rules, same files, same `review.csv`. Collects 1.3.0–1.3.2 below; no functional change beyond them.
