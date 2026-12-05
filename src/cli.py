@@ -110,9 +110,11 @@ def _extract(args) -> int:
             print(f'[!] subfolder "{d.name}" skipped ({n} files). Move them up to include them.')
     if not args.redo:
         print(f"\nMonth: {args.period} | Folder: {args.inbox}")
+    employees_csv = DATA / "עובדים.csv"
+    employees = load_csv(employees_csv) if employees_csv.exists() else None  # flags unknown names in notes
     try:
         records = run_extract(args.inbox, args.out, redo=args.redo, confirm=_list_files,
-                              period=args.period, on_unit=_on_unit)
+                              period=args.period, on_unit=_on_unit, employees=employees)
     except FileNotFoundError as e:
         print(e, file=sys.stderr)
         return 1

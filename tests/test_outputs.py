@@ -110,3 +110,19 @@ def test_summary(out):
     rows = [line for line in text.split("## טיוטות")[1].split("##")[0].splitlines() if line[2:3].isdigit()]
     assert rows[0].startswith("| 02.12.2026 | באיחור | 501234-06-25")    # sorted by deadline, Avi first
     assert rows[1].startswith("| 03.12.2026 | דחוף | 612077-02-26")      # Michal
+
+
+def test_net_with_comma_does_not_crash():
+    """עובדים.csv saved from Excel can hold '9,200'. Raw Decimal() crashed the report mid-write."""
+    from decimal import Decimal
+    from src.outputs import exception_rows
+    from src.rules import parse_net
+    assert parse_net("9,200") == Decimal(9200)
+    assert parse_net("abc") is None and parse_net("") is None and parse_net("128000") is None
+    emp = {"מספר_עובד": "1", "שם_מלא": "א", "תעודת_זהות": "1", "מצב_משפחתי": "רווק", "מספר_ילדים": "0",
+           "סוג_שכר": "חודשי", "שכר_נטו_חודש_אחרון": "9,200", "סיום_עבודה": ""}
+    rows = exception_rows({"exceptions": [], "summary_pending": []}, {"exceptions": []}, [emp], date(2026, 12, 3))
+    assert rows == []
+    bad = exception_rows({"exceptions": [], "summary_pending": []}, {"exceptions": []},
+                         [{**emp, "שכר_נטו_חודש_אחרון": "abc"}], date(2026, 12, 3))
+    assert "נטו לא סביר" in bad[0]["problem"]

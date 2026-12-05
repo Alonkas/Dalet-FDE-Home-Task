@@ -223,3 +223,32 @@ def test_schema_within_api_union_limit():
             return (isinstance(node.get("type"), list) or "anyOf" in node) + sum(map(unions, node.values()))
         return sum(map(unions, node)) if isinstance(node, list) else 0
     assert unions(SCHEMA) <= 16
+
+
+@pytest.mark.parametrize("raw, expected", [  # the variants one live run returned for the same bureaus
+    ("לשכת ההוצאה לפועל חיפה (תרגיל), מחלקת עיקולים אצל צד שלישי", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל חיפה (תרגיל) - מזכירות הלשכה", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל חיפה", "לשכת ההוצאה לפועל חיפה"),
+    ("לשכת ההוצאה לפועל תל אביב-יפו, רח' הנמל 5", "לשכת ההוצאה לפועל תל אביב-יפו, רח' הנמל 5"),
+    (None, None)])
+def test_bureau_address_is_stable(raw, expected):
+    from src.extract import normalize_bureau
+    assert normalize_bureau(raw) == expected
+
+
+def test_note_with_unknown_name_is_flagged():
+    """A live run read the handwritten note as 'תרגיל' (a word standing alone on the page)."""
+    unit = {"source_file": "x", "page": 1, "path": "x", "text_layer": None, "image_b64": None}
+    known = {"דודפרץ"}
+    note = lambda name: {"doc_type": "internal_note", "debtor_name": name, "confidence": 1}
+    assert "debtor_name" in check_record(note("תרגיל"), unit, known)["check_first"]
+    assert check_record(note("דוד פרץ"), unit, known)["check_first"] == []
+    assert check_record(note("תרגיל"), unit)["check_first"] == []  # no employee list -> no check
+
+
+def test_extract_with_employees_flags_only_unknown_note_names(tmp_path):
+    from src.common import load_csv
+    from tests.conftest import DATA
+    records = run_extract(INBOX, tmp_path, extract_fn=fake_extract, on_unit=lambda *a: None,
+                          employees=load_csv(DATA / "עובדים.csv"))
+    assert "debtor_name" not in by_file(records, "IMG_8671.JPG")["check_first"]  # דוד פרץ is an employee

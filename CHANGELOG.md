@@ -3,6 +3,12 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/app.html`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [1.2.10] – 2026-12-05
+### Fixed (from the test run, `docs/TEST_RUN_2026-12-05.md`, issues 1–3)
+- Process step crashed on a net salary written with a comma ("9,200") in `עובדים.csv`, and left new CSVs and drafts next to an old summary. New `rules.parse_net()` is used by matching, calculation and the exceptions report; a bad net is now an exception. `write_outputs()` builds every text first and writes files only at the end.
+- Handwritten note read with a wrong name ("תרגיל", earlier "נועם פרץ"). The prompt now says where the name is in a note. Extract loads `data/עובדים.csv` and flags `debtor_name` (with a warning) when a note's name matches no employee.
+- Bureau address came out different on every run, so the "אל:" line of email drafts changed. New `normalize_bureau()` keeps the bureau name and any street address, drops the department text and "(תרגיל)". The prompt asks for the header name only.
+
 ## [1.2.9] – 2026-12-05
 ### Changed
 - Step 1: if a review table exists, says so with a "continue to step 2" button.

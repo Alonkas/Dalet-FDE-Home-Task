@@ -46,3 +46,16 @@
 - **Checked (browser pane, 127.0.0.1:8765):** step 1 validation (no month / no folder), status buttons + auto-next, field edit -> "corrected", step 3.1 status, all 7 output buttons render, "הפעל עיבוד" end to end (exit 0, outputs reloaded).
 - **Done (1.2.9):** clarity only – step 1 existing-table note, step 2 guide + next-step button, counter "נבדקו", step 3 CSV-exceptions note, done banner with counts.
 - **Not clicked:** "התחל חילוץ" with a real folder (Claude API cost), "בחר תיקייה" (native dialog), open-file buttons (open Explorer; verified in 1.2.7).
+
+## 2026-12-05 (full test run)
+- **Goal:** full run on the November inbox; check calculation and file writes; report only, no fixes.
+- **Commands:** live `extract --out test_run_20261205 --period 11/2026`; simulated review (README decisions); `process --today 2026-12-03`; diff vs `git HEAD:output/`; pytest.
+- **Result:** 9 valid / 2 not employed / 11 drafts / 14 exceptions / 32,604 – matches PRD §11. All 12 deductions hand-checked. CSV copies byte-identical to baseline.
+- **Issues (report: docs/TEST_RUN_2026-12-05.md):** note IMG_8671 name read as "תרגיל"; bureau_address unstable (6/11 email "אל:" lines differ); latent crash `outputs.py:226` Decimal("9,200") → partial outputs; duplicate amount warning; false classification warning on IMG_4471; 1 test fails on empty inbox subfolder `1/`.
+- **Files:** docs/TEST_RUN_2026-12-05.md (new), test_run_20261205/ (new). output/ untouched. No code changed.
+
+## 2026-12-05 (fix top 3 from test run) – v1.2.10
+- **Done:** `rules.parse_net()` (comma-safe net, used by match/calc/report); `write_outputs()` writes only after all text is built; prompt: where a note's name is + header-only bureau; `normalize_bureau()`; extract loads `data/עובדים.csv` and flags unknown note names (`run_extract(employees=)`, `check_record(known_names=)`).
+- **Files:** src/rules.py, src/outputs.py, src/extract.py, src/cli.py, tests/test_extract.py, tests/test_outputs.py, src/static/app.html (1.2.10), CHANGELOG.md, docs/TEST_RUN_2026-12-05.md §7.
+- **Verified:** pytest 117 pass / 1 known fail (empty inbox subfolder `1/`). Live re-run `test_run_20261205_fix/`: bureau clean on all rows; note read "פוד פרץ" → flagged debtor_name; totals unchanged 32,604.
+- **Open:** issues 4–6; note name still misread (flag catches it). Not committed.

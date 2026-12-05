@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .common import normalize_case_number, parse_date
-from .rules import LABELS, NET_SANITY_MAX, category
+from .rules import LABELS, NET_SANITY_MAX, category, parse_net
 
 ACTIVE_COLUMNS = ["מספר_עובד", "שם_מלא", "מספר_תיק", "זוכה", "יתרת_חוב", "ניכוי_בחודש_האחרון", "התקבל_בתאריך"]
 ACTIVE_EXTRA = ["סטטוס", "הערות", "תאריך_עדכון"]
@@ -223,7 +223,7 @@ def exception_rows(routing: dict, calc: dict, employees: list[dict], today: date
             rows.append(_employee_row(e, f"מצב משפחתי '{e['מצב_משפחתי'] or 'ריק'}', ילדים '{e['מספר_ילדים']}'",
                                       f"מה המצב המשפחתי של {e['שם_מלא']}?"))
         net = e["שכר_נטו_חודש_אחרון"]
-        if not net or Decimal(net) > NET_SANITY_MAX:
+        if parse_net(net) is None:
             rows.append(_employee_row(e, f"נטו לא סביר: {net or 'חסר'} (סף {NET_SANITY_MAX:,})",
                                       f"{e['שם_מלא']}: הנטו {net or 'חסר'} נכון?"))
     return sorted(rows, key=lambda r: (r["deadline"] or date.max, r["rule"] or "", str(r["case"])))
@@ -318,18 +318,23 @@ def summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, 
 
 def write_outputs(out, routing, calc, active_rows, employees, table, today, documents, orders, period=""):
     warning = table["warning"]
+    # Build every text first, write only after: an error here must not leave new CSVs and
+    # drafts next to an old summary/exceptions report.
+    draft_list = drafts(routing, calc)
+    draft_texts = {f"{d['record']['case_number']}.md": email(d, warning, today) for d in draft_list}
+    exc_rows = exception_rows(routing, calc, employees, today)
+    exc_text = exceptions_md(exc_rows, routing["redo"], warning, today)
+    summary_text = summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table, period)
+
     write_active(calc, active_rows, out / "עיקולים_פעילים.csv", today)
     write_employees(employees, calc["monthly"], out / "עובדים.csv")
     emails = out / "emails"
     emails.mkdir(exist_ok=True)
     for old in emails.glob("*.md"):  # only our own drafts from an earlier run
         old.unlink()
-    draft_list = drafts(routing, calc)
-    for d in draft_list:
-        (emails / f"{d['record']['case_number']}.md").write_text(email(d, warning, today), encoding="utf-8")
-    exc_rows = exception_rows(routing, calc, employees, today)
-    (out / "exceptions.md").write_text(exceptions_md(exc_rows, routing["redo"], warning, today), encoding="utf-8")
-    (out / "summary.md").write_text(
-        summary_md(routing, calc, draft_list, exc_rows, documents, orders, warning, today, table, period), encoding="utf-8")
+    for name, text in draft_texts.items():
+        (emails / name).write_text(text, encoding="utf-8")
+    (out / "exceptions.md").write_text(exc_text, encoding="utf-8")
+    (out / "summary.md").write_text(summary_text, encoding="utf-8")
     return {"drafts": len(draft_list), "exceptions": len(exc_rows),
             "total": sum(calc["monthly"].values(), Decimal(0))}

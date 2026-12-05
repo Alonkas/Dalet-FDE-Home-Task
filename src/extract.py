@@ -17,6 +17,7 @@ from pathlib import Path
 import pymupdf
 
 from .common import EMPLOYER, normalize_case_number, normalize_id, parse_amount, parse_date, same_employer
+from .rules import _squash_name
 
 DOC_TYPES = ["order", "cancellation", "general_notice", "internal_note", "summary_list", "unreadable"]
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
@@ -118,8 +119,12 @@ Rules:
   has_registrar_signoff: a printed sign-off of the registrar/bureau (e.g. "רשם ההוצאה לפועל")
   is present. Use null for either when you cannot tell (e.g. a typed transcription of a fax
   whose original is elsewhere).
-- bureau_address: the bureau name and any address shown (e.g. "לשכת ההוצאה לפועל חיפה").
-- For internal notes: put the person's name in debtor_name, and the case number if written.
+- bureau_address: the bureau name as in the header (e.g. "לשכת ההוצאה לפועל חיפה"), plus a street
+  address only if one is printed. Not the department (e.g. "מחלקת עיקולים אצל צד שלישי").
+- For internal notes: debtor_name = the employee the note is about. That name is in the body
+  text, usually in the first sentence (e.g. "<name> from the warehouse says..."). Never use the
+  greeting (e.g. "רונית"), the writer's sign-off, or a word standing alone on the page (e.g.
+  "תרגיל"). Put the case number if written.
 - warnings: one short Hebrew sentence per problem: a field hidden or covered (e.g. a stamp over
   the amount), hard to read, anything unusual. Every document here carries the banner
   "מסמך בדוי לצורכי תרגיל..." - ignore it and never warn about it. Do not warn that a
@@ -231,9 +236,21 @@ def hebrew_words_to_number(text: str) -> Decimal | None:
     return Decimal(total + current) or None
 
 
-def check_record(raw: dict, unit: dict) -> dict:
+_DEPARTMENT = re.compile(r"מחלק|מזכירות")
+
+
+def normalize_bureau(value) -> str | None:
+    """Same bureau -> same text on every run (the model picks a different span each time):
+    keep the bureau name and any street address, drop the department part and '(תרגיל)'.
+    Splits on ',' and on a spaced dash only, so a city like 'תל אביב-יפו' stays whole."""
+    parts = (re.sub(r"\s*\(תרגיל\)", "", p).strip() for p in re.split(r",|\s[-–]\s", value or ""))
+    return ", ".join(p for p in parts if p and not _DEPARTMENT.search(p)) or None
+
+
+def check_record(raw: dict, unit: dict, known_names: set | None = None) -> dict:
     """Normalize one extracted entry and add the code-side checks of Phase 2:
-    digits vs words vs PDF text layer, received date (A4), and fields to check first."""
+    digits vs words vs PDF text layer, received date (A4), and fields to check first.
+    known_names: squashed names from עובדים.csv; an internal note naming nobody there is flagged."""
     warnings = list(raw.get("warnings") or [])
     flags = []
 
@@ -291,6 +308,10 @@ def check_record(raw: dict, unit: dict) -> dict:
                              ("reply_deadline", raw.get("reply_deadline"))):
             if not value:
                 flags.append(field)
+    if doc_type == "internal_note" and known_names is not None \
+            and _squash_name(raw.get("debtor_name")) not in known_names:
+        flags.append("debtor_name")
+        warnings.append(f"השם בפתק ({raw.get('debtor_name') or 'חסר'}) לא נמצא ב-עובדים.csv")
     confidence = float(raw.get("confidence") or 0)
     if confidence < LOW_CONFIDENCE:
         flags.append("confidence")
@@ -306,7 +327,7 @@ def check_record(raw: dict, unit: dict) -> dict:
         "monthly_alimony": _amount(raw.get("monthly_alimony")),
         "doc_date": doc_date, "received_date": received, "reply_deadline": _date(raw.get("reply_deadline")),
         "is_resend": bool(raw.get("is_resend")), "addressee": raw.get("addressee"),
-        "is_signed": is_signed, "bureau_address": raw.get("bureau_address"),
+        "is_signed": is_signed, "bureau_address": normalize_bureau(raw.get("bureau_address")),
         "confidence": confidence, "warnings": warnings,
         "boxes": json.dumps(raw["boxes"]) if raw.get("boxes") else None,
         "check_first": list(dict.fromkeys(flags)), "review_status": "pending", "reviewed_by": None,
@@ -423,7 +444,7 @@ def _print_progress(i, total, unit, new):
     print(_progress_line(i, total, unit, new), flush=True)
 
 
-def _extract_units(units, extract_fn, hint=None, on_unit=_print_progress) -> list[dict]:
+def _extract_units(units, extract_fn, hint=None, on_unit=_print_progress, known_names=None) -> list[dict]:
     records = []
     for i, unit in enumerate(units, 1):
         start = len(records)
@@ -437,7 +458,7 @@ def _extract_units(units, extract_fn, hint=None, on_unit=_print_progress) -> lis
             else:
                 error = "לא זוהה מסמך בעמוד"
             if raws:
-                records.extend(check_record(raw, unit) for raw in raws)
+                records.extend(check_record(raw, unit, known_names) for raw in raws)
             else:
                 records.append(unreadable_record(unit, error))
         on_unit(i, len(units), unit, records[start:])
@@ -450,14 +471,16 @@ def _write_json(path, data):
 
 
 def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, confirm=None,
-                period=None, on_unit=_print_progress) -> list[dict] | None:
+                period=None, on_unit=_print_progress, employees=None) -> list[dict] | None:
     """extract: inbox -> extracted.json + review.csv (all rows pending).
     extract --redo: re-extract only rows marked re_extract, append new pending rows.
     The old row stays in review.csv for the record; `supersedes` links the new rows to it.
     confirm(intake, units) -> bool is asked before any extraction; False -> None, nothing written.
     period ("MM/YYYY") is a label only: stored in extracted.json and on every row; redo keeps it.
-    on_unit(i, total, unit, new_records) is called after each unit (default: one progress line)."""
+    on_unit(i, total, unit, new_records) is called after each unit (default: one progress line).
+    employees: rows of עובדים.csv; if given, an internal note whose name matches no employee is flagged."""
     out = Path(out_dir)
+    known = {_squash_name(e["שם_מלא"]) for e in employees} if employees else None
     review_path, json_path = out / "review.csv", out / "extracted.json"
 
     if not redo:
@@ -470,7 +493,7 @@ def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, 
             backup = out / f"review_{datetime.now():%Y%m%d_%H%M%S}.csv"
             shutil.copy2(review_path, backup)
             print(f"Old review.csv saved as {backup.name}")
-        records = _extract_units(units, extract_fn, on_unit=on_unit)
+        records = _extract_units(units, extract_fn, on_unit=on_unit, known_names=known)
         for i, r in enumerate(records, 1):
             r["row_id"], r["period"] = f"{i:03d}", period
         _write_json(json_path, {"period": period, "intake": intake, "records": records})
@@ -483,7 +506,7 @@ def run_extract(inbox, out_dir="output", extract_fn=claude_extract, redo=False, 
     new = []
     for row in sorted(load_review(review_path)["redo"], key=lambda r: r["row_id"]):
         units = [u for u in split_units(row["scan_path"]) if u["page"] == int(row["page"] or 1)]
-        for rec in _extract_units(units, extract_fn, hint=row["note"] or None, on_unit=on_unit):
+        for rec in _extract_units(units, extract_fn, hint=row["note"] or None, on_unit=on_unit, known_names=known):
             rec["row_id"], rec["supersedes"], rec["period"] = f"{next_id:03d}", row["row_id"], row["period"]
             next_id += 1
             new.append(rec)

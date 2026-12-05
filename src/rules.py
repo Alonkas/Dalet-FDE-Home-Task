@@ -194,6 +194,16 @@ NET_SANITY_MAX = Decimal("50000")
 DAILY = "יומי"
 
 
+def parse_net(value) -> Decimal | None:
+    """Monthly net from עובדים.csv ('9200' or '9,200'). None if missing, not a number, or
+    outside 0..NET_SANITY_MAX: every caller turns None into an exception, never a crash."""
+    try:
+        net = parse_amount(value)
+    except ValueError:
+        return None
+    return net if net is not None and 0 <= net <= NET_SANITY_MAX else None
+
+
 def _squash_name(name) -> str:
     """Names equal up to spaces, dashes and quotes ('שירה כהן טל' == 'שירה כהן-טל')."""
     return re.sub(r"[\s\-‐-―\"'״׳]", "", name or "")
@@ -247,8 +257,8 @@ def match_employees(orders: list[dict], employees: list[dict]) -> dict:
             exception(entry, "BR-15", f"חסר נתון לחישוב: מצב משפחתי '{emp['מצב_משפחתי'] or 'ריק'}', "
                                       f"ילדים '{emp['מספר_ילדים']}'", emp)
             continue
-        net = parse_amount(emp["שכר_נטו_חודש_אחרון"])
-        if net is None or net < 0 or net > NET_SANITY_MAX:
+        net = parse_net(emp["שכר_נטו_חודש_אחרון"])
+        if net is None:
             exception(entry, "BR-15", f"נטו לא סביר: {emp['שכר_נטו_חודש_אחרון'] or 'חסר'} "
                                       f"(סף: {NET_SANITY_MAX:,})", emp)
             continue
@@ -342,11 +352,8 @@ def calculate(matched: list[dict], active_rows: list[dict], cancellations: list[
                                "employee": emp, "reason": f"תיק {it['case']}: היתרה 0. עוצרים ניכוי, לא סוגרים"})
         else:
             cat = category(emp["מצב_משפחתי"], emp["מספר_ילדים"]) if emp else None
-            try:
-                net = parse_amount(emp["שכר_נטו_חודש_אחרון"]) if emp else None
-            except ValueError:
-                net = None
-            if cat is None or net is None or net < 0 or net > NET_SANITY_MAX:
+            net = parse_net(emp["שכר_נטו_חודש_אחרון"]) if emp else None
+            if cat is None or net is None:
                 it["notes"].append("לא חושב: חסר נתון עובד. ניכוי 0 עד החלטה")
                 exceptions.append({"record": it["record"] or it["row"], "rule": "BR-15", "urgent": it["urgent"],
                                    "employee": emp, "reason": f"תיק {it['case']}: אי אפשר לחשב ניכוי "

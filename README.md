@@ -17,7 +17,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env      # ואז למלא ANTHROPIC_API_KEY
-python -m pytest            # 99 בדיקות, בלי קריאות API
+python -m pytest            # 118 בדיקות, בלי קריאות API
 ```
 
 | משתנה ב-`.env` | ברירת מחדל | תפקיד |
@@ -70,6 +70,8 @@ python -m src.cli extract
 `run.bat` בודק Python, `.venv`, חבילות, `.env` ו-`ANTHROPIC_API_KEY`, ופותח את הממשק הגרפי. תת-תיקיות לא נסרקות, ומוצגת עליהן אזהרה. אפשר גם לתת את התיקייה ישירות, בלי חלון: `--inbox "data/דואר נכנס - נובמבר 2026"`.
 
 **2. אישור אנושי (HITL)** – פותחים את `output/review.csv` (Excel), ובודקים כל שורה מול הקובץ ב-`scan_path`. שורות עם ערך ב-`check_first` – קודם. בממשק הגרפי (`python -m src.gui`) ת.ז ויתרת החוב מופיעים ראשונים, ומסומנים בצהוב על הסריקה.
+
+פתק פנימי שהשם בו לא נמצא ב-`data/עובדים.csv` מסומן `debtor_name` ב-`check_first` (כתב יד נקרא לפעמים לא נכון). מתקנים את השם ומסמנים `corrected`. כתובת הלשכה נשמרת בצורה אחידה (שם הלשכה וכתובת רחוב, בלי שם המחלקה), כדי ששורת "אל:" בטיוטות לא תשתנה בין ריצות.
 
 | `status` | משמעות |
 |---|---|
