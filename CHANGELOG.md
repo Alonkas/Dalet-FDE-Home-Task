@@ -3,6 +3,12 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.3] – 2026-12-05
+### Changed
+- The November demo output moved from `output/` to `docs/demo_output/` (`git mv`, history kept). `output/` is no longer in git (`.gitignore`: `output/*`, `!output/.gitkeep`), so runs never show up as changes.
+- `clean.bat` no longer restores anything from git: it empties `output/` (everything except `.gitkeep`) after a Y/N prompt. Before, it copied the demo `review.csv` back after cleaning.
+- README and `questions_for_ronit.md` point to `docs/demo_output/`.
+
 ## [2.0.2] – 2026-12-05
 ### Added
 - `clean.bat`: removes the run outputs and the review backups (`review_YYYYMMDD_HHMMSS.csv`) from `output/` – everything except `.gitkeep` – then restores the committed November demo output from git, so `git status` ends clean. Lists the files and asks Y/N first; `data/` (the inputs) is never touched.

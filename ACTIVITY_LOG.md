@@ -117,3 +117,11 @@
 - **Done:** `clean.bat` (everything in output/ except .gitkeep, then `git checkout HEAD -- output`); CHANGELOG 2.0.2, README file list.
 - **Verified:** on a throwaway clone with fake leftovers (backup, extra email, changed review.csv, deleted summary.md): N → nothing changed; Y → output/ equals the last commit (18/18 tracked files, git status clean).
 - **Not run on the real output/.** Not committed.
+
+## 2026-12-05 (demo out of output/) – v2.0.3
+- **Pushed:** v2.0.2 (7148f09) to origin/main.
+- **Why:** the user ran clean.bat and review.csv came back – it was a committed demo file and clean.bat ran `git checkout HEAD -- output`.
+- **Decision (user):** move the demo out, so clean.bat leaves output/ empty.
+- **Done:** `git mv` 17 demo files → `docs/demo_output/`; `.gitignore` `output/*` + `!output/.gitkeep`; clean.bat restore step removed; README + questions_for_ronit point to docs/demo_output/. CHANGELOG 2.0.3.
+- **Verified:** pytest 136/136; `git check-ignore` covers run files, emails, backups, Hebrew CSVs, not .gitkeep; clean.bat in a scratch folder: N → kept 9 files, Y → only .gitkeep, re-run → "already clean".
+- **Note:** the user's output/ now holds only .gitkeep (the demo moved; it was identical to the commit). Not committed.
