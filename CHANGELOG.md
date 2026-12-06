@@ -3,6 +3,10 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.8] – 2026-12-06
+### Added
+- `docs/flowchart.html`: new tab "תהליך העבודה שלי" (my 10-stage working process with the prompts).
+
 ## [2.0.7] – 2026-12-06
 ### Added
 - Cancellation rows show an impact box in the wizard and the table view (`cancellation_info` in `src/gui.py`, `infoBox` in `shared.js`): green "approving closes case X of <name>, deduction N → 0", or amber with the reason it would go to exceptions (case not active, ID mismatch, not addressed to us). Unsigned notices are noted (open question 16).

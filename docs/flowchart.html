@@ -48,15 +48,17 @@
   nav { display: flex; gap: 8px; padding: 12px 32px 0; }
   nav button { font: inherit; font-size: 14px; padding: 6px 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); cursor: pointer; }
   nav button[aria-selected="true"] { background: var(--p50); border-color: var(--p600); color: var(--p800); font-weight: 600; }
-  #pageMetrics { padding: 16px 32px 32px; max-width: 1000px; }
-  #pageMetrics .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
-  #pageMetrics h2 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
-  #pageMetrics ul { margin: 0; padding-right: 20px; }
-  #pageMetrics table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
-  #pageMetrics th, #pageMetrics td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; vertical-align: top; }
-  #pageMetrics th { background: var(--g50); font-weight: 500; }
-  #pageMetrics tr.x td { background: var(--c50); color: var(--c800); }
-  #pageMetrics code { background: var(--g50); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .page { padding: 16px 32px 32px; max-width: 1000px; }
+  .page .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
+  .page h2 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
+  .page ul { margin: 0; padding-right: 20px; }
+  .page table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  .page th, .page td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; vertical-align: top; }
+  .page th { background: var(--g50); font-weight: 500; }
+  .page tr.x td { background: var(--c50); color: var(--c800); }
+  .page pre { background: var(--g50); padding: 10px 12px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; direction: ltr; text-align: left; }
+  .page .time { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--p50); color: var(--p800); margin-bottom: 8px; }
+  .page code { background: var(--g50); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -67,8 +69,9 @@
 <nav role="tablist">
   <button role="tab" aria-selected="true" data-page="pageMetrics">הבעיה ואיך מודדים</button>
   <button role="tab" aria-selected="false" data-page="pageFlow">תרשים זרימה</button>
+  <button role="tab" aria-selected="false" data-page="pageWork">תהליך העבודה שלי</button>
 </nav>
-<section id="pageMetrics">
+<section id="pageMetrics" class="page">
   <div class="card">
     <h2>מה הבעיה</h2>
     <ul>
@@ -122,6 +125,90 @@
       <li><b>פיצול:</b> scan_1127 מפוצל ל-2 צווים (קרן לוי, רחל וקנין).</li>
       <li><b>קבצי מקור:</b> <code>עובדים.csv</code> ו-<code>עיקולים_פעילים.csv</code> לא משתנים. כל הפלטים נכתבים ל-<code>output/</code>.</li>
       <li><b>חודש הבא:</b> מריצים על תיקיית דואר אחרת בלי לשנות קוד. המערכת לא תלויה בנובמבר.</li>
+    </ul>
+  </div>
+</section>
+<section id="pageWork" class="page" hidden>
+  <div class="card">
+    <h2>שלב 1 – הבנת הנקרא</h2>
+    <span class="time">כ-20 דק</span>
+    <p>עם קבלת המשימה והתיקייה התחלתי לכתוב (במחברת):</p>
+    <ol>
+      <li>מה המטרות: לחסוך זמן וטעויות שעולות כסף</li>
+      <li>מה הדרישות: לקרוא את הצווים ולהפיק מהם מידע לניכוי שכר של עובד</li>
+      <li>מה ה-TRIGGER: קבלת מייל מהלשכה עם צו ניכוי</li>
+      <li>אילו קבצים יש ואילו נתונים יש בכל אחד</li>
+      <li>מהו התהליך והלוגיקה של חישוב שכר נטו סופי</li>
+      <li>מה התוצר: עדכון אקסל, והודעה חוזרת ללשכה על הסכום שנוכה</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>שלב 2 – כניסה לפרטים</h2>
+    <span class="time">כ-30 דק</span>
+    <p>במחברת:</p>
+    <ol>
+      <li>חלוקה לשלבי האוטומציה השונים: מה כל שלב עושה ואילו נתונים הוא מחלץ, כותב או מעביר (ת.ז, יתרת חוב ועוד)</li>
+      <li>הבנה מעמיקה של השלבים והלוגיקה של חישוב השכר (סכום נטו, הסכום המוגן, סכום נטו חדש)</li>
+      <li>שרטוט תרשים זרימה ידני עם צמתים (כן/לא) ואפשרויות שונות</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>שלב 3 – כתיבת מסמכים טכניים</h2>
+    <span class="time">כ-30 דק</span>
+    <ol>
+      <li>כתיבה של שני השלבים הקודמים לקובץ <code>my-workflow-01.md</code>, עם שיוך לקבצים ומקומם בתיקייה (<code>עובדים.csv</code>, <code>עיקולים_פעילים.csv</code> וכו')</li>
+      <li>נתתי ל-Claude Code לקרוא את המסמך, לעבור על הקבצים ולשאול אותי שאלות כדי להבין טוב יותר מה נדרש</li>
+    </ol>
+    <p><b>פרומפט:</b></p>
+    <pre>תקרא את מסמך my-workflow-01.md וגם את "קרא אותי.pdf" ותעבור על הקבצים בתיקייה. תבדוק אם מה שכתבתי תואם לדרישות התרגיל ותשאל אותי שאלות Q&A כדי להבין טוב יותר את הדרישות והציפיות. אל תכתוב קוד בשלב הזה. בסוף השאלות תכין תרשים זרימה workflow.html מפורט וקובץ REVIEW.md</pre>
+    <ol start="3">
+      <li>עניתי על שאלות הבהרה, עברתי על התרשים ועל REVIEW.md, ותיקנתי מה שצריך</li>
+      <li>הוספתי מקרי קצה לתרשים</li>
+      <li>עברתי שוב על הלוגיקה של החישוב (עם דוגמאות) ועל התוצרים (באיזו טבלה לרשום מה)</li>
+      <li>פרומפט להכנת מסמך PRD:</li>
+    </ol>
+    <pre>From both files (workflow.html & REVIEW.md) with all the details we went through the Q&A and create a detailed PRD.md document.
+create the PRD document with phases for each function, and in each phase create multiple steps with check-boxes to mark when completed
+Also, after each phase add testing steps (with check-boxes) to test & check the phase is completed successfully.
+Once completed to create the PRD document, go over it again and edit if needed.</pre>
+    <ol start="7"><li>עברתי על מסמך ה-PRD וחידדתי כמה דברים</li></ol>
+  </div>
+  <div class="card">
+    <h2>שלב 4 – בנייה</h2>
+    <span class="time">כ-60 דק (רוב הזמן Claude בונה, ואני כותב מסמכים נוספים במקביל)</span>
+    <p><b>1. בחירת ארכיטקטורה</b></p>
+    <pre>Read the document PRD.md and suggest a 3-4 optional ways/stacks to build this app. For each option write down the pros and cons and sort them by order from easy to hard to build. Select one option you think is best, and describe why you selected it.</pre>
+    <p>בחרתי באחת האפשרויות (Python עם Claude לסריקת מסמכים ואיסוף מידע מאתרים) וביקשתי מ-Claude להוסיף אותה ל-PRD.md.</p>
+    <p><b>2.</b> הכנת REPO ותיקיות עם קבצים.</p>
+    <p><b>3. בנייה</b></p>
+    <pre>Read the document PRD.md thoroughly. Start implementing phase by phase and commit after each phase. Mark in the document, in the checkbox, what is done. Add to the document any comments or issues you came across and how you resolve them.
+note that Git repo already linked and folders were created already.</pre>
+  </div>
+  <div class="card">
+    <h2>שלב 5 – בדיקה ראשונה ותיקונים</h2>
+    <span class="time">כ-30 דק</span>
+    <p>בדיקה ידנית שלי וגם של Claude. פרומפט:</p>
+    <pre>I'd like to do a complete test run with the files at:
+"D:\Automations\Danel\FDE_home_task\FDE_home_task\Dalet-FDE-Home-Task\data\דואר נכנס - נובמבר 2026"
+The purpose of this test is to check the calculation and writing to files.
+If you find a miscalculation or issues with scanning the files, check why they happened and how to fix them. Don't fix them yet. Just write me a report of what went wrong and how to fix it.</pre>
+  </div>
+  <div class="card">
+    <h2>שלב 6 – עיצוב גרפי</h2>
+    
+    <p>פרומפט:</p>
+    <pre>I'd like to add additional way for the app to work and behaves for the user. I'd like it to behave like a wizard, one-step at a time, not need to click next or save, it just move the user through the process.
+Functionality, it does everything exactly the same. But the user experience is different, not as much as a static web page. But more of a flow through the process.
+Ask me questions to better understand what I need before starting to write the plan.</pre>
+  </div>
+  <div class="card">
+    <h2>שלבים 7–10</h2>
+    
+    <ul>
+      <li><b>שלב 7:</b> בדיקת קוד (Code Review) ומקרי קצה חריגים</li>
+      <li><b>שלב 8:</b> לעבור על האוטומציה עם מחלקת השכר, לקבל פידבק, לתקן ולהוסיף לפיו</li>
+      <li><b>שלב 9:</b> הוספת פיצ'רים חדשים ושיפור העיצוב הגרפי</li>
+      <li><b>שלב 10:</b> הטמעה ובדיקת שימוש על ידי מחלקת השכר</li>
     </ul>
   </div>
 </section>
