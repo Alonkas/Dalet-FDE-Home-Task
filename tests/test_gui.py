@@ -113,3 +113,30 @@ def test_pages_are_fixed_files_in_static():
     assert set(PAGES) == {"/", "/wizard", "/static/shared.js"}
     for url, (path, _) in PAGES.items():
         assert path.parent == STATIC and path.is_file(), url
+
+
+# --- cancellation_info: what approving a cancellation does ---------------------------------
+from src.common import EMPLOYER
+from src.gui import cancellation_info
+
+ACTIVE = [{"מספר_עובד": "1046", "שם_מלא": "גלית רוזן", "מספר_תיק": "204417-03-26", "ניכוי_בחודש_האחרון": "1450"}]
+EMPS = [{"מספר_עובד": "1046", "תעודת_זהות": "097155322"}]
+
+
+def cancel(**v):
+    return {"doc_type": "cancellation", "case_number": "204417-03-26", "debtor_id": "097155322",
+            "addressee": EMPLOYER, "is_signed": "true", **v}
+
+
+def test_cancellation_info_ok_closes_case():
+    info = cancellation_info(cancel(), ACTIVE, EMPS)
+    assert info["level"] == "ok" and "1450" in info["text"]
+
+
+def test_cancellation_info_warns_on_unknown_case_and_id_mismatch():
+    assert cancellation_info(cancel(case_number="111111-01-26"), ACTIVE, EMPS)["level"] == "warn"
+    assert cancellation_info(cancel(debtor_id="123456782"), ACTIVE, EMPS)["level"] == "warn"
+
+
+def test_cancellation_info_none_for_orders():
+    assert cancellation_info({"doc_type": "order"}, ACTIVE, EMPS) is None

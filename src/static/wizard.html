@@ -199,7 +199,7 @@ $("name-go").onclick = () => {
 $("name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("name-go").click(); } };  // else Enter also hits the next screen's focus
 
 // ---- 1 · month + folder
-async function loadRows() { const d = await api("/api/review"); rows = d.rows; errors = d.errors; }
+async function loadRows() { const d = await api("/api/review"); rows = d.rows; errors = d.errors; rows.forEach(r => r.info = d.info[r.row_id]); }
 function setup() {
   $("setup-note").hidden = !rows.length;
   $("setup-note").textContent = `כבר קיימת טבלת אישור (${rows.length} שורות). התחלה חדשה תחליף אותה – הישנה נשמרת כגיבוי בתיקיית הפלט.`;
@@ -302,10 +302,12 @@ function renderDoc() {
     el("div", { class:"meta" }, `#${r.row_id} · ${r.source_file} p${r.page} · confidence ${r.confidence}` + (r.supersedes ? ` · replaces #${r.supersedes}` : "")),
   ];
   if (r.warnings) parts.push(el("div", { class:"warn" }, "⚠ " + r.warnings));
+  if (infoBox(r)) parts.push(infoBox(r));
   for (const name of TOP) parts.push(el("div", { class:"key" + (name === "debtor_name" ? " name" : "") + (flagged.has(name) ? " flagged" : "") },
     el("label", {}, FIELDS.find(f => f[0] === name)[1]), fieldInput(r, name)));
   parts.push(el("div", { class:"statuses" }, ...Object.entries(STATUS).map(([k, v]) =>
-    el("button", { "data-s":k, class:k, onclick:() => decide(k) }, { approved:"✓ ", corrected:"✎ ", unclear:"? ", re_extract:"↻ " }[k] + v))));
+    el("button", { "data-s":k, class:k, onclick:() => decide(k) },
+      { approved:"✓ ", corrected:"✎ ", unclear:"? ", re_extract:"↻ " }[k] + (k === "approved" && r.doc_type === "cancellation" ? "אשר ביטול – סגור תיק" : v)))));
   parts.push(el("div", { id:"saved" }));
   const field = ([name, label]) => el("div", { class:"field" + (flagged.has(name) ? " flagged" : "") }, el("label", {}, label), fieldInput(r, name));
   const rest = FIELDS.filter(([n]) => !TOP.includes(n));
@@ -320,6 +322,12 @@ function renderDoc() {
 }
 async function decide(st) {
   const r = rows[queue[qi]];
+  if (st === "unclear" && !(r.note || "").trim()) {  // no silent "unclear": the exception report needs to say what is unclear
+    const d = document.querySelector("#panel details"); if (d) d.open = true;
+    const n = document.querySelector("#panel details input[placeholder]");
+    if (n) { n.placeholder = `מה דורש בדיקה? (חובה כשמסמנים '${STATUS.unclear}')`; n.focus(); }
+    return toast(`כתבו בהערה מה דורש בדיקה, ואז לחצו שוב על '${STATUS.unclear}'`, true);
+  }
   r.status = st; r.reviewed_by = reviewer(); delete errors[r.row_id]; markStatus(r);
   if (!(await saveNow())) return;  // not saved (e.g. review.csv open in Excel): stay on this document
   if (isError(r)) toast(`שורה ${r.row_id} תעבור לדוח החריגים: ${errors[r.row_id]}`, true);

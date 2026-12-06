@@ -191,7 +191,7 @@ $("reviewer").oninput = () => localStorage.setItem("reviewer", $("reviewer").val
 // ---- review
 async function loadReview() {
   const data = await api("/api/review");
-  rows = data.rows; errors = data.errors; sel = Math.min(sel, Math.max(rows.length - 1, 0));
+  rows = data.rows; errors = data.errors; rows.forEach(r => r.info = data.info[r.row_id]); sel = Math.min(sel, Math.max(rows.length - 1, 0));
   setDirty(false); renderList(); renderRow();
 }
 function setDirty(v) {
@@ -227,6 +227,7 @@ function renderRow() {
   const flagged = new Set(r.check_first.split(" | ").filter(Boolean));
   const parts = [el("div", { class:"meta" }, `#${r.row_id} · ${r.source_file} p${r.page} · confidence ${r.confidence}` + (r.supersedes ? ` · replaces #${r.supersedes}` : ""))];
   if (r.warnings) parts.push(el("div", { class:"warn" }, "⚠ " + r.warnings));
+  if (infoBox(r)) parts.push(infoBox(r));
   if (isError(r)) parts.push(el("div", { class:"err" }, "יהפוך לחריג בעיבוד: " + errors[r.row_id]));
   parts.push(el("div", { class:"status-bar" }, ...Object.entries(STATUS).map(([k, v]) =>
     el("button", { class: r.status === k ? "on" : "", onclick:() => setStatus(k) }, v))));

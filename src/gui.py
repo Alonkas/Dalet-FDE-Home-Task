@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 import pymupdf
 
 from .cli import PERIOD_RE
+from .common import load_csv, normalize_case_number, normalize_id, same_employer
 from .extract import REVIEW_COLUMNS, load_review, read_review, write_review
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,6 +65,34 @@ def scan_for_row(row_id: str, path) -> Path | None:
     if row and row["scan_path"] and Path(row["scan_path"]).is_file():
         return Path(row["scan_path"])
     return None
+
+
+def cancellation_info(row: dict, active_rows: list[dict], employees: list[dict]) -> dict | None:
+    """What approving a cancellation row will do, for the reviewer (same checks as rules.classify, BR-09).
+    {"level": "ok"|"warn", "text": ...}, or None for other document types."""
+    if row.get("doc_type") != "cancellation":
+        return None
+    case = normalize_case_number(row.get("case_number") or "")
+    act = next((r for r in active_rows if normalize_case_number(r["מספר_תיק"]) == case), None) if case else None
+    if not act:
+        return {"level": "warn", "text": f"תיק {case or 'חסר'} לא מופיע ב-עיקולים_פעילים.csv: אישור יעביר את ההודעה לחריגים"}
+    owner = next((e for e in employees if e["מספר_עובד"] == act["מספר_עובד"]), None)
+    try:
+        same_id = bool(owner and row.get("debtor_id") and normalize_id(row["debtor_id"]) == normalize_id(owner["תעודת_זהות"]))
+    except ValueError:
+        same_id = False
+    problems = []
+    if not same_employer(row.get("addressee")):
+        problems.append(f"ההודעה לא ממוענת למעסיק (נמען: {row.get('addressee') or 'חסר'})")
+    if not same_id:
+        problems.append(f"ת.ז בהודעה ({row.get('debtor_id') or 'חסרה'}) לא תואמת לבעל התיק {act['שם_מלא']}")
+    if problems:
+        return {"level": "warn", "text": "אישור יעביר לחריגים: " + "; ".join(problems) + ". לבדוק מול הלשכה"}
+    text = (f"אישור יסגור את תיק {case} של {act['שם_מלא']} (ת.ז תואמת): "
+            f"הניכוי החודשי {act['ניכוי_בחודש_האחרון']} ₪ יהפוך ל-0")
+    if row.get("is_signed") != "true":
+        text += ". ההודעה ללא חתימה/חותמת: הניכוי יופסק בכל זאת (שאלה פתוחה 16)"
+    return {"level": "ok", "text": text}
 
 
 HIGHLIGHT = ("debtor_id", "debt_amount")  # the two values the reviewer must check first
@@ -204,7 +233,9 @@ class Handler(BaseHTTPRequestHandler):
             rows = read_review(review) if review.exists() else []
             errors = ({r["row_id"]: r["reason"] for r in load_review(review)["exceptions"]}
                       if rows else {})
-            return self._send(200, {"rows": rows, "errors": errors})
+            active, emps = (load_csv(OUT / n) if (OUT / n).is_file() else [] for n in ("עיקולים_פעילים.csv", "עובדים.csv"))
+            info = {r["row_id"]: i for r in rows if (i := cancellation_info(r, active, emps))}
+            return self._send(200, {"rows": rows, "errors": errors, "info": info})
         if url.path == "/api/job":
             return self._send(200, JOB.state())
         if url.path == "/api/outputs":

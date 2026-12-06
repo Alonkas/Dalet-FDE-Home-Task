@@ -3,6 +3,14 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.7] – 2026-12-06
+### Added
+- Cancellation rows show an impact box in the wizard and the table view (`cancellation_info` in `src/gui.py`, `infoBox` in `shared.js`): green "approving closes case X of <name>, deduction N → 0", or amber with the reason it would go to exceptions (case not active, ID mismatch, not addressed to us). Unsigned notices are noted (open question 16).
+- On cancellations the wizard's approve button reads "אשר ביטול – סגור תיק" (status key unchanged: `approved`).
+- The wizard requires a note before a row can be marked "דרוש בדיקה ידנית" (`unclear`).
+### Changed
+- An exception for a cancellation marked unclear asks "האם לסגור את התיק לפי הודעת הביטול?" and quotes the note.
+
 ## [2.0.6] – 2026-12-06
 ### Changed
 - The "unclear" status button/label now reads "דרוש בדיקה ידנית" (was "לא ברור"), in the wizard and the table view. The stored status key is still `unclear`.

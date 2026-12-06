@@ -1,7 +1,7 @@
 // Shared by app.html (classic tabs) and wizard.html (wizard). Plain script: everything is global.
 // Pages using it declare `let errors = {}` (excReason reads it) and the #outs / #out-view / #out-date boxes.
 const $ = id => document.getElementById(id);
-const VERSION = "2.0.6";  // bump on every change + CHANGELOG.md
+const VERSION = "2.0.7";  // bump on every change + CHANGELOG.md
 const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"דרוש בדיקה ידנית", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
 const FIELDS = [
@@ -61,6 +61,14 @@ function excReason(r) {  // why a row will NOT be calculated; "" = it will (read
   if (r.status === "unclear") return "סומן 'לא ברור'";
   if (r.status === "re_extract") return "ממתין לחילוץ מחדש";
   return errors[r.row_id] || "";
+}
+
+// cancellation rows: the server says what approving does (r.info = {level, text}); green = closes the case
+function infoBox(r) {
+  if (!r.info) return null;
+  const ok = r.info.level === "ok";
+  return el("div", { style:`padding:8px;border-radius:6px;margin-bottom:8px;border:1px solid ${ok ? "#a6e3c1" : "#f5d76e"};background:${ok ? "#ecfdf3" : "#fff8db"};color:${ok ? "#1a7f4b" : "#b54708"}` },
+    (ok ? "ℹ " : "⚠ ") + r.info.text);
 }
 
 function chime() {  // short two-note sound, no audio file needed

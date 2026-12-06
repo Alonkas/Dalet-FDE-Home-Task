@@ -201,6 +201,8 @@ def question(exc: dict) -> str:
     if "סכום" in reason:
         return f"{name}: מה סכום החוב הנכון?"
     if rule == "BR-17":
+        if rec.get("doc_type") == "cancellation":
+            return f"האם לסגור את התיק לפי הודעת הביטול? {rec.get('note') or ''}".strip()
         return f"מה הנתון הנכון? {rec.get('note') or ''}".strip()
     return "להחלטת רונית"
 
