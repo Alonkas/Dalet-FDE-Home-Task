@@ -1,8 +1,8 @@
 // Shared by app.html (classic tabs) and wizard.html (wizard). Plain script: everything is global.
 // Pages using it declare `let errors = {}` (excReason reads it) and the #outs / #out-view / #out-date boxes.
 const $ = id => document.getElementById(id);
-const VERSION = "2.0.3";  // bump on every change + CHANGELOG.md
-const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"לא ברור", re_extract:"חילוץ מחדש" };
+const VERSION = "2.0.6";  // bump on every change + CHANGELOG.md
+const STATUS = { approved:"מאושר", corrected:"תוקן", unclear:"דרוש בדיקה ידנית", re_extract:"חילוץ מחדש" };
 const KEY = new Set(["debtor_id","debt_amount"]);  // most important: on top, highlighted on the scan
 const FIELDS = [
   ["debtor_id","ת.ז. חייב"], ["debt_amount","יתרת החוב (ספרות)"],

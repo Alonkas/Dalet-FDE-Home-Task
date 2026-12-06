@@ -28,7 +28,7 @@ run.bat (preflight: python, .venv, packages, .env, API key)  →  python -m src.
 ### Page (one HTML file, vanilla JS, `dir="rtl"`, 3 tabs: 1 חילוץ · 2 אישור · 3 עיבוד)
 1. **Extract:** "בחר תיקייה" button (dialog), plus an editable path field (fallback). "התחל" button. Live log box. "חלץ מחדש" button (`--redo`) when rows have status `re_extract`. On finish → go to tab 2.
 2. **Review:** row list on the right (check_first rows first, red marker, status chip). Scan pane on the left: `<iframe src=/file?row=ID#page=N>` for PDF, `<img>` for PNG/JPG, `<pre>` for TXT. Form with all editable fields, `warnings` shown at the top. (v1.2.5: the scan pane shows `/scan` – PDF/PNG/JPG rendered as PNG with ת.ז and יתרת החוב highlighted, exact from the text layer or approximate from Claude's `boxes`; these two fields are first in the form.)
-   Buttons: מאושר (approved) · תוקן (corrected, set by itself when a field changes) · לא ברור (unclear) · חילוץ מחדש (re_extract). `note`, `reviewed_by` (kept in localStorage). Keys ↑/↓ move between rows.
+   Buttons: מאושר (approved) · תוקן (corrected, set by itself when a field changes) · דרוש בדיקה ידנית (unclear) · חילוץ מחדש (re_extract). `note`, `reviewed_by` (kept in localStorage). Keys ↑/↓ move between rows.
    "שמור" → server saves, then runs `load_review` and returns the rows that will be exceptions (for example a bad date in a corrected row). These rows show red in the list. A counter shows "X of Y reviewed".
 3. **Process:** date field (default today) → "הפעל עיבוד" → CLI output, then `summary.md`, `exceptions.md` and the list of email drafts (click → view), in `<pre>` with RTL text. No markdown library.
 

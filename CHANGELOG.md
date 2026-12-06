@@ -3,6 +3,15 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.6] – 2026-12-06
+### Changed
+- The "unclear" status button/label now reads "דרוש בדיקה ידנית" (was "לא ברור"), in the wizard and the table view. The stored status key is still `unclear`.
+- `docs/PLAN_GUI.md` button list updated to match.
+
+## [2.0.4] – 2026-12-05
+### Removed
+- `RUN1.bat` (Step 1 only). `run.bat` and `The-Wizard.bat` cover it. README line removed.
+
 ## [2.0.3] – 2026-12-05
 ### Changed
 - The November demo output moved from `output/` to `docs/demo_output/` (`git mv`, history kept). `output/` is no longer in git (`.gitignore`: `output/*`, `!output/.gitkeep`), so runs never show up as changes.
