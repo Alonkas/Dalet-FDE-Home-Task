@@ -3,6 +3,10 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.9] – 2026-12-07
+### Changed
+- `docs/flowchart.html`: header renamed to "אוטומציה לטיפול בצווי עיקול שכר", REVIEW.md subtitle removed, first tab renamed to "האתגר, הנחות עבודה ודרכי מדידה", "תהליך העבודה שלי" merged into the bottom of the first tab (2 tabs now). Page `<title>` renamed to match.
+
 ## [2.0.8] – 2026-12-06
 ### Added
 - `docs/flowchart.html`: new tab "תהליך העבודה שלי" (my 10-stage working process with the prompts).
