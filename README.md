@@ -8,6 +8,13 @@
 
 מסמכים: [PRD](docs/PRD.md) · [תרשים זרימה](docs/flowchart.html) · [מחשבון](docs/calculator.html) · [מצגת](docs/presentation.html) · [שאלות לרונית](docs/questions_for_ronit.md)
 
+## מתחילים כאן
+
+1. **להבנת התהליך** – פותחים בדפדפן את [`docs/flowchart.html`](docs/flowchart.html): האתגר, הנחות העבודה, דרכי המדידה ותרשים הזרימה.
+2. **להפעלת המערכת** – לוחצים פעמיים על `The-Wizard.bat`. הוא בודק את הסביבה, מציע להתקין מה שחסר, ופותח את האשף בדפדפן.
+
+צריך: Python 3.13 ומפתח Claude API (ראו [התקנה](#התקנה)).
+
 ## התקנה
 
 דרישות: Python 3.13 (ראו `.python-version`), ומפתח Claude API (רק לשלב החילוץ).

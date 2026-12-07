@@ -3,6 +3,10 @@
 All notable changes. The version shows in the app (top right, `VERSION` in `src/static/shared.js`).
 Format: newest first. Versions 1.0–1.1.1 were reconstructed from the plans in `docs/` and the file dates.
 
+## [2.0.11] – 2026-12-07
+### Changed
+- `README.md`: new section "מתחילים כאן" – start with `The-Wizard.bat`, read `docs/flowchart.html` to understand the process.
+
 ## [2.0.10] – 2026-12-07
 ### Fixed
 - Moved the 5 November inbox files back from `data/דואר נכנס - נובמבר 2026/1/` to the inbox root; the tests read only the root (24 tests failed in 2.0.9).
